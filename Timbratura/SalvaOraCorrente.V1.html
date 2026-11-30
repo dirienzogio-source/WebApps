@@ -55,6 +55,7 @@
       font-size: 1.1rem;
       min-height: 1.5em;
       font-weight: 500;
+      max-width: 320px;
     }
 
     .success { color: #16a34a; }
@@ -124,13 +125,11 @@
   <button id="reset-token">Reimposta Token GitHub</button>
 
   <script>
-    // ==========================================
-    // 1. CONFIGURA QUI IL TUO REPOSITORY GITHUB
-    // ==========================================
+    // Configurazione già impostata per il tuo repository
     const CONFIG = {
-  	owner: "dirienzogio-source",
-  	repo: "WebApps",
-  	path: "Timbratura/dati.json"	// File inizializzato con []
+      owner: "dirienzogio-source",
+      repo: "WebApps",
+      path: "Timbratura/dati.json"
     };
 
     const btnTimbra = document.getElementById("btn-timbra");
@@ -146,16 +145,21 @@
     setInterval(aggiornaOrologio, 1000);
     aggiornaOrologio();
 
-    // Gestione sicura del Token nel browser
+    // Gestione sicura e pulita del Token nel browser
     function getToken() {
       let token = localStorage.getItem("gh_pat_timbratura");
       if (!token) {
         token = prompt("Inserisci il tuo GitHub Personal Access Token (verrà salvato solo su questo dispositivo):");
-        if (token && token.trim() !== "") {
-          localStorage.setItem("gh_pat_timbratura", token.trim());
+      }
+      if (token) {
+        // Rimuove eventuali spazi o "a capo" invisibili che causano errori fetch
+        token = token.replace(/\s+/g, '');
+        if (token !== "") {
+          localStorage.setItem("gh_pat_timbratura", token);
+          return token;
         }
       }
-      return token;
+      return null;
     }
 
     document.getElementById("reset-token").addEventListener("click", () => {
@@ -204,17 +208,16 @@
       const apiUrl = `https://github.com{CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
 
       try {
-        // 1. Leggi l'array attuale da GitHub
-        const getRes = await fetch(apiUrl, {
+        // 1. Leggi l'array attuale da GitHub (con parametro anti-cache compatibile CORS)
+        const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
           headers: {
             "Authorization": `Bearer ${token}`,
             "Accept": "application/vnd.github.v3+json"
-          },
-          cache: "no-store"
+          }
         });
 
         if (!getRes.ok) {
-          throw new Error(`Errore lettura file (${getRes.status}). Verifica CONFIG e che dati.json contenga [].`);
+          throw new Error(`Errore lettura file (${getRes.status}). Verifica Token e percorso dati.json.`);
         }
 
         const fileData = await getRes.json();
@@ -225,7 +228,7 @@
         const listaTimbrature = JSON.parse(contenutoDecodificato || "[]");
 
         if (!Array.isArray(listaTimbrature)) {
-          throw new Error("Il file dati.json non è un array valido. Assicurati che inizi con [].");
+          throw new Error("Il file dati.json non è un array valido. Assicurati che contenga [].");
         }
 
         // 2. Aggiungi il nuovo timestamp in coda
