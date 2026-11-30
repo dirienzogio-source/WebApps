@@ -19,6 +19,17 @@
       padding: 20px;
     }
 
+    #version {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #64748b;
+      background-color: #e2e8f0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.05em;
+    }
+
     #clock {
       font-size: 3rem;
       font-weight: bold;
@@ -111,6 +122,7 @@
 </head>
 <body>
 
+  <div id="version">V1</div>
   <div id="clock">--:--:--</div>
 
   <button id="btn-timbra">TIMBRA</button>
@@ -152,7 +164,6 @@
         token = prompt("Inserisci il tuo GitHub Personal Access Token (verrà salvato solo su questo dispositivo):");
       }
       if (token) {
-        // Rimuove eventuali spazi o "a capo" invisibili che causano errori fetch
         token = token.replace(/\s+/g, '');
         if (token !== "") {
           localStorage.setItem("gh_pat_timbratura", token);
