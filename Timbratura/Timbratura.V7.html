@@ -779,11 +779,21 @@
         return;
       }
       // Nuova entrata: resetta eventuali permessi precedenti, perché si tratta di una nuova timbratura
-      state.entrata = todayAt(validation.hh, validation.mm);
+      var entrataManuale = todayAt(validation.hh, validation.mm);
+      // Permessi già assegnati nell'elenco "Timbrature di oggi" (Uscita/Rientro per permesso)
+      var pt = permessiDaTimbrature(entrataManuale);
+      if(pt.errore){
+        noteEl.textContent = pt.errore;
+        noteEl.className = 'warn';
+        return;
+      }
+      state.entrata = entrataManuale;
       state.uscita = null;
-      state.permessoTotalMin = 0;
-      state.permessoCount = 0;
-      state.permessi = [];
+      state.permessi = pt.permessi.map(function(p){
+        permessoSeq += 1;
+        return { id: permessoSeq, uscita: p.uscita, rientro: p.rientro, durataMin: p.durataMin };
+      });
+      recomputePermessi();
       scheduleExitTimers();
 
       clearActivePanel();
@@ -940,6 +950,37 @@
     return map;
   }
 
+  // Permessi (coppie Uscita/Rientro per permesso) dalle scelte salvate sulle timbrature di oggi.
+  // Restituisce { permessi:[{uscita, rientro, durataMin}] } oppure { errore:'...' }.
+  function permessiDaTimbrature(entrata){
+    var map = leggiAssegnazioniSalvate();
+    var perm = [];
+    timbratureOggi.forEach(function(x){
+      var r = map[x.iso];
+      if(r === 'PU' || r === 'PR'){ perm.push({ role: r, d: truncMin(x.d) }); }
+    });
+    for(var i=0;i<perm.length;i++){
+      if(perm[i].role !== ((i%2===0) ? 'PU' : 'PR')){
+        return { errore: 'Timbrature dei permessi non valide: in ordine di orario devono alternarsi uscita e rientro per permesso. Correggi in "Timbrature di oggi".' };
+      }
+    }
+    if(perm.length % 2 !== 0){
+      return { errore: 'Un permesso scelto nelle timbrature non ha il rientro. Correggi in "Timbrature di oggi".' };
+    }
+    var out = [];
+    for(var j=0;j<perm.length;j+=2){
+      var durata = diffMinutes(perm[j+1].d, perm[j].d);
+      if(durata <= 0){
+        return { errore: 'Permesso delle '+fmtHM(perm[j].d)+' con durata nulla (uscita e rientro nello stesso minuto).' };
+      }
+      if(perm[j].d.getTime() < entrata.getTime()){
+        return { errore: 'Il permesso delle '+fmtHM(perm[j].d)+' è precedente all\'entrata inserita ('+fmtHM(entrata)+').' };
+      }
+      out.push({ uscita: perm[j].d, rientro: perm[j+1].d, durataMin: durata });
+    }
+    return { permessi: out };
+  }
+
   function fetchTimbrature(useToken){
     var headers = { 'Accept': 'application/vnd.github.raw+json' };
     var token = '';
@@ -1015,6 +1056,7 @@
           sel.appendChild(o);
         });
         sel.value = correnti[x.iso] || salvate[x.iso] || '';
+        sel.addEventListener('change', function(){ salvaAssegnazioni(leggiSelezioni()); });
         row.appendChild(t);
         row.appendChild(sel);
         listEl.appendChild(row);
