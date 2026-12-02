@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<script src="cornice.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1b2e">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Vault">
+<title>Vault — Registra password</title>
+<style>
+  /* Colori scuri e tenui dall'icona, senza superfici chiare che abbagliano.
+     Nessuna sfumatura, trasparenza, ombra o transizione. Font grandi, bersagli di tocco >= 48px. */
+  :root{
+    /* Palette dall'icona: blu scuro + grigio-azzurro */
+    /* Palette scura e tenue dai colori dell'icona: nessuna superficie chiara */
+    --bg:#0d1b2e;
+    --text:#a3b2c2;
+    --accent:#7f96ad;
+    --line:#7f96ad;
+    --btn:#24384c;
+    --ok:#86b896;
+    --err:#c98a8a;
+    --dim:#5f7286;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);font-size:20px;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:1rem;line-height:1.5;overscroll-behavior-y:none;
+    padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));}
+  .wrap{max-width:720px;margin:0 auto;}
+  .hidden{display:none !important;}
+  a.home{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border:3px solid var(--line);border-radius:8px;color:var(--text);font-weight:700;text-decoration:none;font-family:var(--sans);}
+  a.home:focus-visible{outline:4px solid var(--accent);outline-offset:2px;}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+  .pw-wrap{display:flex;gap:10px;}
+  .pw-wrap input{flex:1 1 auto;min-width:0;}
+
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;}
+  header.top h1{font-family:var(--mono);font-size:1.3rem;font-weight:700;margin:0;color:var(--text);}
+  header.top h1 .dot{color:var(--accent);}
+  .status-pill{font-family:var(--mono);font-size:1rem;font-weight:700;padding:6px 14px;border-radius:6px;border:3px solid var(--err);color:var(--err);background:var(--bg);}
+  .status-pill.unlocked{border-color:var(--ok);color:var(--ok);}
+  .status-pill.locked{border-color:#ff3333;color:#ff3333;}
+  .status-pill{white-space:nowrap;}
+  /* come in Consulta: "bloccato/sbloccato" a sinistra, "Blocca" a destra, alla stessa altezza */
+  header.top{row-gap:14px;}
+  header.top .state{display:flex;align-items:stretch;justify-content:space-between;gap:10px;flex:0 0 100%;}
+  #btnLock{min-height:0;padding:0 16px;}
+  /* tasti a tutta larghezza, uno sotto l'altro */
+  #setupPanel .row{flex-direction:column;align-items:stretch;}
+  #setupPanel .row button{width:100%;min-height:52px;font-size:1.05rem;}
+  .btncol{display:flex;flex-direction:column;gap:8px;}
+  .btncol button{width:100%;}
+  /* righina corta tra i gruppi di tasti */
+  .btncol .sep{height:2px;width:60%;margin:8px auto;background:var(--line);opacity:.6;}
+  /* Regola unica dell'app: fondo grigio-blu = tasti che fanno qualcosa; senza fondo = Annulla, Blocca, Home
+     e i tasti piccoli dentro le voci o accanto ai campi (mostra, copia, modifica, elimina). */
+  #setupPanel button, #coverPanel button:not(.ghost), #vaultPanel .btncol button,
+  .modal-actions button:not(.ghost), #btnBioPwPrompt, #btnAddField, #btnGenInModal{background:var(--btn);}
+
+  .subhead{color:var(--text);font-size:.8rem;margin:0 0 14px;line-height:1.4;}
+  .subhead code{font-family:var(--mono);border:2px solid var(--line);padding:0 6px;border-radius:4px;font-size:.95rem;}
+
+  .panel{background:var(--bg);border:3px solid var(--line);border-radius:8px;padding:18px;margin-bottom:16px;}
+  .panel h2{font-size:1.1rem;color:var(--accent);margin:0 0 14px;font-weight:700;}
+
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .col{display:flex;flex-direction:column;gap:8px;flex:1 1 220px;min-width:0;}
+  label{font-size:1rem;font-weight:700;color:var(--accent);}
+  input[type=text],input[type=password],input[type=number],input[type=search],textarea,select{
+    -webkit-appearance:none;appearance:none;background:var(--bg);border:3px solid var(--line);color:var(--text);
+    padding:10px 12px;min-height:48px;border-radius:8px;font-family:var(--mono);font-size:1rem;width:100%;
+  }
+  select{background-image:none;}
+  input::placeholder,textarea::placeholder{color:#7f96ad;opacity:1;}
+  input:focus,textarea:focus,select:focus{outline:4px solid var(--accent);outline-offset:2px;}
+  textarea{resize:vertical;min-height:96px;}
+  input[type=checkbox]{width:28px;height:28px;min-height:0;accent-color:var(--accent);flex-shrink:0;margin:0;}
+
+  button{
+    -webkit-appearance:none;appearance:none;font-family:var(--sans);font-size:1rem;font-weight:700;
+    min-height:48px;padding:6px 16px;border-radius:8px;line-height:1.25;
+    border:3px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;
+  }
+  button:focus-visible{outline:4px solid var(--accent);outline-offset:2px;}
+  button.primary{background:var(--btn);border-color:var(--accent);color:#b4c2d0;}
+  button.danger{border-color:var(--err);color:var(--err);background:var(--bg);}
+  button.ghost{background:var(--bg);}
+  button:disabled{color:var(--dim);border-style:dashed;border-color:var(--dim);cursor:not-allowed;}
+  button.small{min-height:44px;padding:4px 14px;font-size:.9rem;}
+
+  .msg{font-family:var(--sans);font-size:1rem;line-height:1.5;padding:12px 14px;border-radius:8px;margin-top:14px;display:none;background:var(--bg);}
+  .msg.show{display:block;}
+  .msg.ok{color:var(--ok);border:3px solid var(--ok);}
+  .msg.err{color:var(--err);border:3px solid var(--err);}
+  .msg.warn{color:var(--accent);border:3px solid var(--accent);}
+
+  .gauge{height:16px;background:var(--bg);border:3px solid var(--line);border-radius:8px;overflow:hidden;margin-top:10px;}
+  .gauge-fill{height:100%;background:var(--accent);width:0%;}
+  .gauge-label{font-family:var(--mono);font-size:.95rem;color:var(--text);margin-top:8px;line-height:1.4;}
+
+  /* Voci: sempre a schede (come in vault-viewer), mai tabella a colonne */
+  .table-scroll{width:100%;}
+  table,thead,tbody,tr,th,td{display:block;width:100%;}
+  thead{position:absolute;left:-9999px;top:-9999px;} /* nascosta ma accessibile agli screen reader */
+  table{border:none;margin-top:12px;}
+  tbody{display:flex;flex-direction:column;gap:16px;}
+  tr{border:3px solid var(--line);border-radius:8px;padding:4px 16px;background:var(--bg);}
+  td{border-bottom:2px solid var(--line);padding:12px 0;font-family:var(--mono);font-size:1.1rem;word-break:break-word;}
+  td:last-child{border-bottom:none;}
+  td[data-label]::before{content:attr(data-label);display:block;font-family:var(--sans);font-size:.9rem;font-weight:700;color:var(--accent);margin-bottom:6px;}
+  .pw-cell{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .pw-strength{font-size:.85rem;font-weight:700;margin-top:4px;}
+  .pw-strength.weak{color:var(--err);} .pw-strength.fair{color:var(--accent);} .pw-strength.strong{color:var(--ok);}
+  .pw-mask{letter-spacing:3px;word-break:break-all;}
+  .cell-actions{display:flex;gap:10px;flex-wrap:wrap;}
+  tr.empty-row{border:3px dashed var(--line);padding:0;}
+  .empty-row td{color:var(--text);text-align:center;padding:30px 0;font-family:var(--sans);font-size:1.05rem;}
+  td.notes-cell{white-space:pre-wrap;font-family:var(--sans);font-size:1.05rem;}
+  /* Schede chiuse: si vede solo il titolo; tocco per aprire */
+  .entry-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 0;background:none;border:none;color:var(--text);font-family:var(--sans);font-size:.9rem;font-weight:700;line-height:1.3;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+  .entry-toggle .arrow{color:var(--accent);flex-shrink:0;font-size:.8em;}
+  .entry-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+  td.site-cell::before{display:none !important;}
+  td.site-cell{border-bottom:none;padding:4px 0;}
+  tr.closed td:not(.site-cell){display:none;}
+  tr:not(.closed) td.site-cell{border-bottom:2px solid var(--line);}
+  /* Campi aggiuntivi nella finestra della voce */
+  .xf-title{font-size:1rem;font-weight:700;color:var(--accent);margin:14px 0 6px;}
+  .xf-row{border-top:1px solid var(--dim);padding:10px 0;display:flex;flex-direction:column;gap:8px;}
+  .xf-row .xf-opts{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .xf-row .xf-opts label{display:flex;align-items:center;gap:8px;margin:0;font-weight:400;}
+  .xf-empty{color:var(--dim);font-size:.95rem;margin:4px 0 8px;}
+  td a.site-link{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;}
+  td a.site-link:focus-visible{outline:4px solid var(--accent);outline-offset:2px;}
+
+  .canvas-preview{border:3px solid var(--line);border-radius:6px;image-rendering:pixelated;max-width:180px;max-height:135px;display:block;}
+  .cover-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;}
+
+  /* Finestre in cima alla pagina (non al centro): la tastiera non le copre e non le fa saltare */
+  .modal-bg{display:none;position:fixed;inset:0;background:var(--bg);align-items:flex-start;justify-content:center;z-index:50;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 12px;}
+  .modal-bg.show{display:flex;}
+  .modal{background:var(--bg);border:3px solid var(--accent);border-radius:8px;padding:18px;max-width:560px;width:100%;max-height:100%;overflow-y:auto;}
+  .modal h3{margin:0 0 14px;font-size:1.25rem;color:var(--accent);}
+  .modal .row{margin-bottom:14px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+  /* tasti in fondo alle finestre: stessa misura degli altri tasti (come .small), scritta sempre su una riga */
+  .modal-actions button{flex:1;min-width:0;min-height:44px;padding:4px 10px;font-size:.9rem;white-space:nowrap;}
+  /* finestra Controllo password: stesse misure del resto di Registra (titoli voce .9rem, tasti 44) */
+  .modal{overflow-x:hidden;}
+  .chk-cnt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .chk-c{min-width:0;min-height:0;display:block;width:100%;border:3px solid var(--line);border-radius:8px;padding:6px 0;text-align:center;color:var(--accent);background:var(--bg);font:inherit;}
+  .chk-c[aria-pressed="true"]{background:var(--btn);}
+  .chk-sep{height:2px;width:60%;margin:16px auto 0;background:var(--line);opacity:.6;}
+  .chk-c b{display:block;font-size:1.1rem;line-height:1.3;}
+  .chk-c span{display:block;font-size:.72rem;font-weight:700;white-space:nowrap;}
+  .chk-c.strong{border-color:var(--ok);color:var(--ok);} .chk-c.weak{border-color:var(--err);color:var(--err);}
+  .chk-h{margin:16px 0 6px;font-size:.9rem;color:var(--accent);} .chk-h.weak{color:var(--err);}
+  .chk-item{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;gap:8px;margin-top:8px;min-height:44px;padding:4px 12px;border:3px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:.9rem;font-weight:700;line-height:1.3;text-align:left;overflow-wrap:anywhere;}
+  .chk-grp{border:3px solid var(--line);border-radius:8px;padding:2px 8px 4px;margin-top:8px;}
+  .chk-grp .chk-item{border:none;margin-top:0;padding:4px 4px;}
+  .chk-none{font-size:.9rem;color:var(--ok);margin:4px 0;}
+  .chk-note{font-size:.8rem;color:var(--accent);margin:12px 0 0;}
+
+  .strength-row{display:flex;gap:10px;align-items:center;margin-top:4px;}
+  .charset-opts{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;}
+  .charset-opts label{display:flex;align-items:center;gap:10px;color:var(--text);}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <a class="home" href="./">← Home</a>
+    <h1><span class="dot">▣</span> Registra</h1>
+    <div class="state">
+      <span id="statusPill" class="status-pill locked" role="status" aria-live="polite">bloccato</span>
+      <button class="small danger hidden" id="btnLock">Blocca</button>
+    </div>
+  </header>
+  <p class="subhead hidden" id="subhead">Se chiudi senza esportare, le modifiche vanno perse. Non esiste recupero della master password.</p>
+
+  <!-- SETUP PANEL -->
+  <div id="setupPanel" style="margin-bottom:16px;">
+    <div class="row">
+      <button class="primary hidden" id="btnResume">Riprendi da dove eri</button>
+      <button class="primary" id="btnNewVault">Nuovo vault</button>
+      <button id="btnImportVault">Carica vault (PNG)</button>
+      <!-- accept: Android = application/octet-stream (apre le app dei file, senza Google Foto né Fotocamera); altrove = PNG. Lo imposta lo script della pagina. -->
+      <input type="file" id="fileImport" accept=".png,image/png" class="hidden">
+    </div>
+    <div class="msg" role="status" aria-live="polite" id="setupMsg"></div>
+  </div>
+
+  <!-- COVER CHOICE (shown during new vault flow) -->
+  <div class="panel hidden" id="coverPanel">
+    <h2>Immagine di copertura</h2>
+    <div class="cover-row">
+      <div class="col" style="min-width:220px;">
+        <label for="coverSize">Dimensione immagine generata</label>
+        <select id="coverSize">
+          <option value="300x225">Piccola — 300×225 (~25 KB capienza)</option>
+          <option value="500x375" selected>Media — 500×375 (~70 KB capienza)</option>
+          <option value="800x600">Grande — 800×600 (~180 KB capienza)</option>
+        </select>
+        <div class="gauge-label" style="margin-top:2px;">Il vault è vuoto in questa fase: queste dimensioni sono preimpostate, non calcolate sui dati. Una volta aggiunte le credenziali potrai rigenerare l'immagine con dimensione calcolata sui dati reali, dal pannello del vault.</div>
+        <div class="row" style="margin-top:6px;">
+          <button id="btnGenCover" class="small">Genera immagine casuale</button>
+        </div>
+      </div>
+      <div>
+        <canvas id="coverPreview" class="canvas-preview"></canvas>
+        <div class="gauge-label" id="coverInfo" aria-live="polite">nessuna immagine selezionata</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:16px;">
+      <div class="col">
+        <label for="newPw1">Master password (nuovo vault)</label>
+        <input type="password" id="newPw1" placeholder="minimo 12 caratteri, mix di classi" autocomplete="off" aria-describedby="pwStrengthLabel">
+        <div class="gauge"><div class="gauge-fill" id="pwStrengthFill"></div></div>
+        <div class="gauge-label" id="pwStrengthLabel">robustezza: —</div>
+      </div>
+      <div class="col">
+        <label for="newPw2">Conferma master password</label>
+        <input type="password" id="newPw2" autocomplete="off">
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <button class="primary" id="btnCreateVault">Crea vault</button>
+      <button class="ghost" id="btnCancelCreate">Annulla</button>
+    </div>
+    <div class="msg" role="status" aria-live="polite" id="coverMsg"></div>
+  </div>
+
+  <!-- VAULT PANEL -->
+  <div class="panel hidden" id="vaultPanel">
+    <div>
+      <h2 style="margin:0 0 10px;" id="vaultTitle" tabindex="-1">Credenziali (<span id="entryCount">0</span>)</h2>
+      <div class="btncol">
+        <!-- gruppi separati da righine corte: voci / esporta / importa / strumenti -->
+        <button class="small" id="btnAddEntry">+ Nuova voce</button>
+        <div class="sep" aria-hidden="true"></div>
+        <button class="small primary" id="btnExport">Esporta (PNG)</button>
+        <button class="small danger" id="btnExportTxt">Esporta (TXT, in chiaro)</button>
+        <div class="sep" aria-hidden="true"></div>
+        <button class="small danger" id="btnImportTxt">Importa (TXT, in chiaro)</button>
+        <input type="file" id="fileImportTxt" accept=".txt,text/plain" class="hidden">
+        <div class="sep" aria-hidden="true"></div>
+        <button class="small" id="btnCheckPw">Controlla password</button>
+        <button class="small" id="btnRegenCover">Rigenera immagine</button>
+      </div>
+    </div>
+
+    <div class="gauge"><div class="gauge-fill" id="capacityFill"></div></div>
+    <div class="gauge-label" id="capacityLabel">capienza: —</div>
+
+    <div class="msg" role="status" aria-live="polite" id="coverActionMsg"></div>
+
+    <div class="row" style="margin-bottom:6px;">
+      <div class="col">
+        <input type="search" id="searchInput" aria-label="Cerca per sito, utente o note" placeholder="Cerca per sito, utente o note...">
+      </div>
+    </div>
+
+    <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Sito / servizio</th><th>Utente</th><th>Password</th><th>Note</th><th></th></tr>
+      </thead>
+      <tbody id="entryBody">
+        <tr class="empty-row"><td colspan="5">Nessuna credenziale. Aggiungine una con "+ Nuova voce".</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="msg" role="status" aria-live="polite" id="vaultMsg"></div>
+  </div>
+
+</div>
+
+<div id="srLive" class="sr-only" aria-live="polite"></div>
+
+<!-- ENTRY MODAL -->
+<div class="modal-bg" id="entryModalBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle">
+    <h3 id="entryModalTitle">Nuova voce</h3>
+    <input type="hidden" id="entryId">
+    <div class="row">
+      <div class="col"><label for="entrySite">Sito / servizio</label><input type="text" id="entrySite" autocomplete="off"></div>
+    </div>
+    <div class="row">
+      <div class="col"><label for="entryUser">Nome utente / email</label><input type="text" id="entryUser" autocomplete="off"></div>
+    </div>
+    <div class="row">
+      <div class="col">
+        <label for="entryPass">Password</label>
+        <div class="row" style="gap:6px;">
+          <input type="text" id="entryPass" style="flex:1;" autocomplete="off">
+          <button type="button" class="small" id="btnGenInModal">Genera</button>
+        </div>
+      </div>
+    </div>
+    <div class="row hidden" id="genOptions">
+      <div class="col">
+        <div class="strength-row">
+          <label for="genLen" style="min-width:60px;">Lunghezza</label>
+          <input type="number" id="genLen" value="20" min="6" max="64" style="width:110px;">
+        </div>
+        <div class="charset-opts">
+          <label><input type="checkbox" id="genLower" checked> minuscole</label>
+          <label><input type="checkbox" id="genUpper" checked> MAIUSCOLE</label>
+          <label><input type="checkbox" id="genDigits" checked> numeri</label>
+          <label><input type="checkbox" id="genSymbols" checked> simboli</label>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col">
+        <div class="xf-title" id="xfTitle">Campi aggiuntivi</div>
+        <div id="xfList" role="group" aria-labelledby="xfTitle"></div>
+        <button type="button" class="small" id="btnAddField">+ Aggiungi campo</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col"><label for="entryNotes">Note</label><textarea id="entryNotes" autocomplete="off"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="ghost" id="btnCancelEntry">Annulla</button>
+      <button class="primary" id="btnSaveEntry">Salva voce</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONTROLLO PASSWORD -->
+<div class="modal-bg" id="checkBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="checkTitle">
+    <h3 id="checkTitle" tabindex="-1">Controllo password</h3>
+    <div class="chk-cnt">
+      <button type="button" class="chk-c strong" data-level="2" aria-pressed="false"><b id="chkStrong">0</b><span>robuste</span></button>
+      <button type="button" class="chk-c fair" data-level="1" aria-pressed="false"><b id="chkFair">0</b><span>accettabili</span></button>
+      <button type="button" class="chk-c weak" data-level="0" aria-pressed="true"><b id="chkWeak">0</b><span>deboli</span></button>
+    </div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="ghost" id="btnCloseCheckTop">Chiudi</button>
+    </div>
+    <h4 class="chk-h weak" id="chkWeakTitle">Deboli</h4>
+    <div id="chkWeakList"></div>
+    <div class="chk-sep" aria-hidden="true"></div>
+    <h4 class="chk-h" id="chkSameTitle">Password ripetute su più voci</h4>
+    <div id="chkSameList"></div>
+    <p class="chk-note">Tocca un nome per aprire la voce e modificarla.</p>
+    <div class="modal-actions">
+      <button class="ghost" id="btnCloseCheck">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD PROMPT MODAL (for import) -->
+<div class="modal-bg" id="pwPromptBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pwPromptTitle">
+    <h3 id="pwPromptTitle">Sblocca vault</h3>
+    <p class="hidden" id="pwPromptInfo" style="margin:0 0 12px;font-size:.9rem;line-height:1.4;"></p>
+    <button class="hidden" id="btnBioPwPrompt" style="width:100%;margin-bottom:12px;">Sblocca con impronta</button>
+    <div class="row">
+      <div class="col"><label for="importPw">Master password</label><input type="password" id="importPw" placeholder="Master password del vault" autocomplete="off"></div>
+    </div>
+    <div class="msg" role="status" aria-live="polite" id="pwPromptMsg"></div>
+    <div class="modal-actions">
+      <button class="ghost" id="btnCancelPwPrompt">Annulla</button>
+      <button class="primary" id="btnConfirmPwPrompt">Sblocca</button>
+    </div>
+  </div>
+</div>
+
+<script src="vault-crypto.js"></script>
+<script src="biometric.js"></script>
+<script src="sicurezza.js"></script>
+<script src="editor.js"></script>
+<script src="sw-register.js"></script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<script src="cornice.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1b2e">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Vault">
+<title>Vault — Consulta password</title>
+<style>
+  /* Colori scuri e tenui dall'icona, senza superfici chiare che abbagliano. Nessuna sfumatura, trasparenza o ombra. */
+  :root{--bg:#0d1b2e;--text:#a3b2c2;--accent:#7f96ad;--line:#7f96ad;--btn:#24384c;--ok:#86b896;--err:#c98a8a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);font-size:20px;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:1rem;line-height:1.5;overscroll-behavior-y:none;
+    padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));}
+  .wrap{max-width:720px;margin:0 auto;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;}
+  h1{font-family:var(--mono);font-size:1.3rem;font-weight:700;margin:0;color:var(--text);}
+  h1 span{color:var(--accent);}
+  .pill{font-family:var(--mono);font-size:1rem;font-weight:700;padding:6px 14px;border-radius:6px;border:3px solid #ff3333;color:#ff3333;background:var(--bg);white-space:nowrap;}
+  .pill.on{border-color:var(--ok);color:var(--ok);}
+  .hidden{display:none !important;}
+  a.home{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border:3px solid var(--line);border-radius:8px;color:var(--text);font-weight:700;text-decoration:none;font-family:var(--sans);}
+  a.home:focus-visible{outline:4px solid var(--accent);outline-offset:2px;}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+  .panel{background:var(--bg);border:3px solid var(--line);border-radius:8px;padding:18px;margin-bottom:16px;}
+  .lbl{display:block;font-size:1rem;font-weight:700;color:var(--accent);margin-bottom:8px;}
+  input[type=password],input[type=text],input[type=search]{
+    -webkit-appearance:none;appearance:none;width:100%;background:var(--bg);border:3px solid var(--line);color:var(--text);
+    padding:10px 12px;min-height:48px;border-radius:8px;font-family:var(--mono);font-size:1rem;}
+  input::placeholder{color:#7f96ad;opacity:1;}
+  input:focus{outline:4px solid var(--accent);outline-offset:2px;}
+  button{-webkit-appearance:none;appearance:none;font-family:var(--sans);font-size:1rem;font-weight:700;min-height:48px;padding:0 16px;border-radius:8px;
+    border:3px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;}
+  button:focus-visible{outline:4px solid var(--accent);outline-offset:2px;}
+  button:disabled{opacity:1;color:#5f7286;border-style:dashed;border-color:#5f7286;cursor:not-allowed;}
+  button.primary{background:var(--btn);border-color:var(--accent);color:#b4c2d0;}
+  button.primary:disabled{background:var(--bg);color:#5f7286;border-color:#5f7286;}
+  button.danger{border-color:var(--err);color:var(--err);background:var(--bg);}
+  button.big{width:100%;min-height:52px;font-size:1.05rem;}
+  /* Regola unica dell'app: fondo grigio-blu = tasti che fanno qualcosa; senza fondo = Annulla, Blocca, Home
+     e i tasti piccoli dentro le voci o accanto ai campi (mostra, copia). */
+  #btnBio, #btnUsePw{background:var(--btn);}
+  button.sm{min-height:44px;padding:0 14px;font-size:.9rem;}
+  .pwrow{display:flex;gap:10px;flex-wrap:wrap;}
+  .pwrow input{flex:1 1 200px;min-width:0;}
+  .actions{display:flex;gap:10px;margin-top:14px;}
+  .actions button{flex:1;}
+  .msg{display:none;font-family:var(--sans);font-size:1rem;line-height:1.5;padding:12px 14px;border-radius:8px;margin-top:14px;background:var(--bg);}
+  .msg.show{display:block;}
+  .msg.err{color:var(--err);border:3px solid var(--err);}
+  .msg.ok{color:var(--ok);border:3px solid var(--ok);}
+  .count{font-size:1rem;font-weight:700;color:var(--accent);margin:12px 2px 14px;}
+  .card{background:var(--bg);border:3px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px;}
+  .card.closed .card-body{display:none;}
+  /* Schede chiuse: si vede solo il titolo; tocco per aprire */
+  .entry-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 0;background:none;border:none;color:var(--text);font-family:var(--sans);font-size:.9rem;font-weight:700;line-height:1.3;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+  .entry-toggle .arrow{color:var(--accent);flex-shrink:0;font-size:.8em;}
+  .entry-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+  .card h3{margin:0;font-size:1.25rem;font-weight:700;color:var(--accent);word-break:break-word;}
+  .card a.site-link{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;word-break:break-word;}
+  .card a.site-link:focus-visible{outline:4px solid var(--accent);outline-offset:2px;}
+  .f{padding:12px 0;border-top:2px solid var(--line);}
+  .f .k{font-size:.9rem;font-weight:700;color:var(--accent);margin-bottom:6px;}
+  .f .v{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .f .t{font-family:var(--mono);font-size:1.1rem;color:var(--text);word-break:break-all;min-width:0;flex:1 1 100%;}
+  .f .t.mask{letter-spacing:3px;}
+  .f .b{display:flex;gap:10px;flex-shrink:0;flex-wrap:wrap;}
+  .f .n{font-size:1.05rem;color:var(--text);white-space:pre-wrap;word-break:break-word;}
+  /* "Cerca": X di cancellazione grande */
+  input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:30px;height:30px;margin-left:8px;cursor:pointer;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5L19 19M19 5L5 19' stroke='%237f96ad' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;}
+  /* Da sbloccato: in alto tutto fermo, scorre solo l'elenco */
+  html.unlocked, html.unlocked body{height:100%;overflow:hidden;}
+  html.unlocked .wrap{height:100%;display:flex;flex-direction:column;}
+  html.unlocked header, html.unlocked #vaultPanel > .top{flex:0 0 auto;}
+  html.unlocked #vaultPanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+  html.unlocked #scrollArea{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:24px;}
+  html.unlocked body{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));}
+  /* "sbloccato" a sinistra, "Blocca" a destra, alla stessa altezza */
+  header{row-gap:14px;}
+  .state{display:flex;align-items:stretch;justify-content:space-between;gap:10px;flex:0 0 100%;}
+  #btnLock{min-height:0;padding:0 16px;}
+  /* Casella "Sblocco con impronta" */
+  .bio-chk{display:flex;align-items:center;gap:12px;margin-top:14px;font-weight:700;color:var(--text);cursor:pointer;min-height:44px;}
+  .bio-chk input{width:26px;height:26px;margin:0;accent-color:var(--accent);flex-shrink:0;}
+  /* Modalità impronta: tre tasti identici, uno sotto l'altro, testo su una riga */
+  button.tri, #pwPanel.bio-mode #btnCancel{display:block;width:100%;min-height:48px;margin:0 0 12px;padding:0 10px;font-size:.9rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #pwPanel.bio-mode .actions{margin-top:0;}
+  button.link{border:none;background:none;min-height:44px;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px;width:100%;}
+  .empty{color:var(--text);text-align:center;padding:30px 0;font-size:1.05rem;border:3px dashed var(--line);border-radius:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <a class="home" href="./">← Home</a>
+    <h1><span>▣</span> Consulta</h1>
+    <div class="state">
+      <span id="pill" class="pill" role="status" aria-live="polite">bloccato</span>
+      <button type="button" class="danger sm hidden" id="btnLock">Blocca</button>
+    </div>
+  </header>
+
+  <div id="startPanel" style="margin-bottom:16px;">
+    <button class="primary big" id="btnLoad" type="button">Carica vault (PNG)</button>
+    <!-- accept: Android = application/octet-stream (apre le app dei file, senza Google Foto né Fotocamera); altrove = PNG. Lo imposta lo script della pagina. -->
+    <input type="file" id="fileIn" accept=".png,image/png" class="hidden">
+    <div class="msg" role="status" aria-live="polite" id="startMsg"></div>
+  </div>
+
+  <div class="panel hidden" id="pwPanel">
+    <div id="bioArea" class="hidden">
+      <button type="button" class="tri" id="btnBio">Sblocca con impronta</button>
+      <button type="button" class="tri" id="btnUsePw">Sblocca con password</button>
+    </div>
+    <div id="pwArea">
+      <label class="lbl" for="pw">Master password</label>
+      <div class="pwrow">
+        <input type="password" id="pw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <button type="button" id="btnEye" aria-pressed="false">mostra</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="btnCancel">Annulla</button>
+      <button type="button" class="primary" id="btnUnlock">Sblocca</button>
+    </div>
+    <label class="bio-chk hidden" id="bioChkWrap"><input type="checkbox" id="bioChk"> Sblocco con impronta</label>
+    <div class="msg" role="status" aria-live="polite" id="pwMsg"></div>
+  </div>
+
+  <div class="hidden" id="vaultPanel">
+    <div class="top">
+      <input type="search" id="q" aria-label="Cerca" placeholder="Cerca" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="msg" role="status" aria-live="polite" id="bioMsg"></div>
+      <div class="count" id="count" tabindex="-1" aria-live="polite"></div>
+    </div>
+    <div id="scrollArea">
+      <div id="list"></div>
+    </div>
+  </div>
+</div>
+<div id="srLive" class="sr-only" aria-live="polite"></div>
+
+<script src="vault-crypto.js"></script>
+<script src="biometric.js"></script>
+<script src="sicurezza.js"></script>
+<script src="viewer.js"></script>
+<script src="sw-register.js"></script>
+</body>
+</html>
