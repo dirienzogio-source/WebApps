@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Storage Explorer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 2rem;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1000px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 { margin: 0; font-size: 1.5rem; }
+    .badge {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .tab { background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
+    .tab[aria-selected="true"] { background: var(--primary); border-color: var(--primary); color: white; }
+
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    input, textarea {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.6rem 1rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .search-box { flex: 1; min-width: 220px; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      padding: 0.6rem 1.1rem;
+      border-radius: 6px;
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: background 0.2s;
+    }
+
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover { background: var(--danger-hover); }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--border); }
+
+    .add-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.25rem;
+      border-radius: 8px;
+      margin-bottom: 2rem;
+      display: grid;
+      grid-template-columns: 1fr 2fr auto;
+      gap: 0.75rem;
+      align-items: start;
+    }
+
+    @media (max-width: 700px) {
+      .add-panel { grid-template-columns: 1fr; }
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      text-align: left;
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.5);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .key-cell {
+      font-family: monospace;
+      font-weight: bold;
+      color: #60a5fa;
+      word-break: break-all;
+      width: 25%;
+    }
+
+    .val-cell pre {
+      margin: 0;
+      font-family: monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 200px;
+      overflow-y: auto;
+      background: #0f172a;
+      padding: 0.5rem;
+      border-radius: 4px;
+    }
+
+    .actions-cell {
+      width: 140px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+    }
+
+    .notice {
+      background: rgba(59, 130, 246, 0.1);
+      border-left: 4px solid var(--primary);
+      padding: 0.85rem 1rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      border-radius: 0 6px 6px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <h1>Web Storage Explorer</h1>
+      <small style="color: var(--text-muted);">Origine attuale: <code id="origin-label"></code></small>
+    </div>
+    <div>
+      <span class="badge" id="stats-badge">0 elementi • 0 KB</span>
+    </div>
+  </header>
+
+  <div class="notice">
+    <strong>Nota di sicurezza del browser:</strong> Per la <em>Same-Origin Policy</em>, questa pagina legge solo i dati della propria origine (protocollo, dominio e porta). Il <code>localStorage</code> persiste anche dopo la chiusura del browser; il <code>sessionStorage</code> è separato per ogni scheda e dura quanto la sessione della scheda. Per ispezionare il <code>sessionStorage</code> di un progetto, apri questa pagina nella stessa scheda e sulla stessa origine.
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab" role="tab" data-store="localStorage"></button>
+    <button type="button" class="tab" role="tab" data-store="sessionStorage"></button>
+  </div>
+
+  <!-- Form per aggiungere/modificare dati -->
+  <form class="add-panel" id="add-form">
+    <input type="text" id="new-key" placeholder="Chiave (es. tema)" required>
+    <input type="text" id="new-value" placeholder='Valore (es. dark oppure {"id": 1})' required>
+    <button type="submit" class="btn-primary">Salva / Aggiorna</button>
+  </form>
+
+  <!-- Barra ricerca e azioni globali -->
+  <div class="controls">
+    <input type="text" id="search-input" class="search-box" placeholder="Filtra per chiave o contenuto...">
+    <button class="btn-secondary" onclick="seedDemoData()">+ Dati di test</button>
+    <button class="btn-secondary" onclick="renderTable()">Aggiorna</button>
+    <button class="btn-danger" onclick="clearAll()">Svuota tutto</button>
+  </div>
+
+  <!-- Tabella dei dati -->
+  <table>
+    <thead>
+      <tr>
+        <th>Chiave</th>
+        <th>Valore</th>
+        <th style="text-align: right;">Azioni</th>
+      </tr>
+    </thead>
+    <tbody id="storage-body"></tbody>
+  </table>
+</div>
+
+<script>
+  document.getElementById('origin-label').textContent = window.location.origin;
+
+  let storeName = 'localStorage';
+  const activeStore = () => window[storeName];
+
+  // key(i) include anche chiavi come "length" o "getItem", che Object.keys() non elenca
+  const getKeys = store => Array.from({ length: store.length }, (_, i) => store.key(i));
+
+  function formatValue(raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return JSON.stringify(parsed, null, 2);
+      }
+    } catch (e) {}
+    return raw;
+  }
+
+  function calculateSize() {
+    const store = activeStore();
+    let totalBytes = 0;
+    getKeys(store).forEach(key => {
+      totalBytes += (key.length + store.getItem(key).length) * 2; // UTF-16 = 2 byte per unità di codice
+    });
+    return (totalBytes / 1024).toFixed(2);
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('storage-body');
+    const filter = document.getElementById('search-input').value.toLowerCase();
+    tbody.innerHTML = '';
+
+    const store = activeStore();
+    const keys = getKeys(store).sort();
+    let visibleCount = 0;
+
+    keys.forEach(key => {
+      const rawVal = store.getItem(key);
+      if (key.toLowerCase().includes(filter) || rawVal.toLowerCase().includes(filter)) {
+        visibleCount++;
+        const tr = document.createElement('tr');
+
+        const tdKey = document.createElement('td');
+        tdKey.className = 'key-cell';
+        tdKey.textContent = key;
+
+        const tdVal = document.createElement('td');
+        tdVal.className = 'val-cell';
+        const pre = document.createElement('pre');
+        pre.textContent = formatValue(rawVal);
+        tdVal.appendChild(pre);
+
+        const tdActions = document.createElement('td');
+        tdActions.className = 'actions-cell';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn-secondary';
+        editBtn.textContent = 'Modifica';
+        editBtn.style.marginRight = '6px';
+        editBtn.onclick = () => {
+          document.getElementById('new-key').value = key;
+          document.getElementById('new-value').value = rawVal;
+          document.getElementById('new-value').focus();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-danger';
+        delBtn.textContent = 'Elimina';
+        delBtn.onclick = () => {
+          store.removeItem(key);
+          renderTable();
+        };
+
+        tdActions.appendChild(editBtn);
+        tdActions.appendChild(delBtn);
+
+        tr.appendChild(tdKey);
+        tr.appendChild(tdVal);
+        tr.appendChild(tdActions);
+        tbody.appendChild(tr);
+      }
+    });
+
+    if (visibleCount === 0) {
+      tbody.innerHTML = `<tr><td colspan="3" class="empty-state">Nessun dato trovato nel ${storeName} per questa origine.</td></tr>`;
+    }
+
+    document.getElementById('stats-badge').textContent = `${store.length} elementi • ${calculateSize()} KB`;
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      const name = tab.dataset.store;
+      tab.textContent = `${name} (${window[name].length})`;
+      tab.setAttribute('aria-selected', name === storeName);
+    });
+  }
+
+  document.getElementById('add-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const key = document.getElementById('new-key').value.trim();
+    const val = document.getElementById('new-value').value;
+    if (!key) return;
+    activeStore().setItem(key, val);
+    document.getElementById('new-key').value = '';
+    document.getElementById('new-value').value = '';
+    renderTable();
+  });
+
+  document.getElementById('search-input').addEventListener('input', renderTable);
+
+  function clearAll() {
+    const store = activeStore();
+    if (store.length === 0) return;
+    if (confirm(`Vuoi davvero cancellare TUTTI i dati del ${storeName} per questo sito?`)) {
+      store.clear();
+      renderTable();
+    }
+  }
+
+  function seedDemoData() {
+    activeStore().setItem('utente_corrente', JSON.stringify({ id: 42, nome: 'Mario Rossi', ruolo: 'admin' }));
+    activeStore().setItem('tema_interfaccia', 'dark');
+    activeStore().setItem('ultimo_accesso', new Date().toISOString());
+    renderTable();
+  }
+
+  // Cambio scheda: il form viene svuotato per non salvare nello storage sbagliato
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      storeName = tab.dataset.store;
+      document.getElementById('add-form').reset();
+      renderTable();
+    });
+  });
+
+  // Aggiorna se un altro documento che condivide lo storage lo modifica
+  // (localStorage: altre schede; sessionStorage: ad es. iframe della stessa origine nella scheda)
+  window.addEventListener('storage', renderTable);
+
+  renderTable();
+</script>
+</body>
+</html>
