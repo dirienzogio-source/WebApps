@@ -1,1 +1,856 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analizzatore e Formattatore Testo V2</title>
+  <style>
+    /* Reset e variabili ad alto contrasto (supporto automatico tema chiaro/scuro) */
+    :root {
+      --bg-page: #f4f6f8;
+      --bg-card: #ffffff;
+      --bg-input: #ffffff;
+      --bg-readonly: #f8fafc;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --border-color: #cbd5e1;
+      --border-focus: #1d4ed8;
+      --accent-primary: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-text: #ffffff;
+      --btn-secondary-bg: #e2e8f0;
+      --btn-secondary-hover: #cbd5e1;
+      --btn-secondary-text: #0f172a;
+      --stat-bg: #eff6ff;
+      --stat-border: #bfdbfe;
+      --stat-value: #1e3a8a;
+      --badge-bg: #dbeafe;
+      --badge-text: #1e40af;
+      --drop-bg: rgba(29, 78, 216, 0.08);
+      --toast-bg: #0f172a;
+      --toast-text: #ffffff;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
 
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #0b0f19;
+        --bg-card: #111827;
+        --bg-input: #1f2937;
+        --bg-readonly: #161e2e;
+        --text-primary: #f8fafc;
+        --text-secondary: #e2e8f0;
+        --text-muted: #94a3b8;
+        --border-color: #374151;
+        --border-focus: #60a5fa;
+        --accent-primary: #2563eb;
+        --accent-hover: #3b82f6;
+        --accent-text: #ffffff;
+        --btn-secondary-bg: #374151;
+        --btn-secondary-hover: #4b5563;
+        --btn-secondary-text: #f8fafc;
+        --stat-bg: #1e293b;
+        --stat-border: #334155;
+        --stat-value: #93c5fd;
+        --badge-bg: #1e3a8a;
+        --badge-text: #dbeafe;
+        --drop-bg: rgba(59, 130, 246, 0.15);
+        --toast-bg: #f8fafc;
+        --toast-text: #0f172a;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 1rem;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    header {
+      border-bottom: 2px solid var(--border-color);
+      padding-bottom: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .version-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+    }
+
+    /* Pannello controlli e parametri */
+    .controls-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 768px) {
+      .controls-card {
+        grid-template-columns: 1.4fr 1fr 1fr;
+        align-items: center;
+      }
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      cursor: pointer;
+      user-select: none;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-input);
+    }
+
+    .checkbox-group:hover {
+      border-color: var(--border-focus);
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: 1.25rem;
+      height: 1.25rem;
+      accent-color: var(--accent-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .checkbox-group span {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .param-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .param-group label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .param-group input[type="number"] {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+    }
+
+    .param-group input[type="number"]:focus {
+      outline: 2px solid var(--border-focus);
+      outline-offset: -1px;
+    }
+
+    /* Pannello statistiche */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .stats-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .stat-card {
+      background-color: var(--stat-bg);
+      border: 1px solid var(--stat-border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.35rem;
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--stat-value);
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Area editor: Input e Output affiancati su desktop, impilati su mobile */
+    .editors-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (min-width: 820px) {
+      .editors-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .editor-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .editor-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .editor-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .editor-header label {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .file-info {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-height: 1.2em;
+    }
+
+    .file-info.active {
+      color: var(--accent-primary);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.45rem 0.75rem;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      cursor: pointer;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-primary);
+      color: var(--accent-text);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--btn-secondary-bg);
+      color: var(--btn-secondary-text);
+      border-color: var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--btn-secondary-hover);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 300px;
+      padding: 0.85rem;
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--text-primary);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      resize: vertical;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    textarea:focus {
+      outline: 2px solid var(--border-focus);
+      outline-offset: -1px;
+    }
+
+    textarea.drag-over {
+      border: 2px dashed var(--accent-primary);
+      background-color: var(--drop-bg);
+    }
+
+    textarea[readonly] {
+      background-color: var(--bg-readonly);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Messaggio di notifica non invasivo */
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      background-color: var(--toast-bg);
+      color: var(--toast-text);
+      padding: 0.75rem 1.25rem;
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1000;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <main class="container">
+    <header>
+      <h1>
+        Analizzatore e Formattatore Testo
+        <span class="version-badge">V2</span>
+      </h1>
+    </header>
+
+    <!-- Sezione Parametri e Opzioni -->
+    <section class="controls-card" aria-label="Opzioni di formattazione e soglie di analisi">
+      <label class="checkbox-group" for="newlineFlag">
+        <input type="checkbox" id="newlineFlag">
+        <span>A capo dopo ogni '.', '!' o '?'</span>
+      </label>
+
+      <div class="param-group">
+        <label for="charThreshold">Soglia caratteri per parola (&gt; N)</label>
+        <input type="number" id="charThreshold" min="0" step="1" value="3">
+      </div>
+
+      <div class="param-group">
+        <label for="wordThreshold">Soglia parole per frase (&gt; M)</label>
+        <input type="number" id="wordThreshold" min="0" step="1" value="6">
+      </div>
+    </section>
+
+    <!-- Sezione Statistiche in Tempo Reale -->
+    <section class="stats-grid" aria-label="Risultati analisi statistica" aria-live="polite">
+      <div class="stat-card">
+        <div class="stat-label">Numero totale di parole</div>
+        <div class="stat-value" id="totalWordsCount">0</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label" id="longWordsLabel">Parole con &gt; 3 caratteri</div>
+        <div class="stat-value" id="longWordsCount">0</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label" id="longSentencesLabel">Frasi con &gt; 6 parole</div>
+        <div class="stat-value" id="longSentencesCount">0</div>
+      </div>
+    </section>
+
+    <!-- Sezione Aree di Testo Input / Output -->
+    <section class="editors-grid" aria-label="Aree di inserimento e risultato formattazione">
+      <!-- Input -->
+      <div class="editor-card">
+        <div class="editor-header">
+          <div class="editor-title-wrap">
+            <label for="inputText">Testo originale (Input)</label>
+            <div id="loadedFileName" class="file-info">Nessun file importato</div>
+          </div>
+          <div class="btn-group">
+            <input type="file" id="mdFileInput" accept=".md,text/markdown" class="sr-only">
+            <button type="button" class="btn-primary" id="importMdBtn">Importa .md</button>
+            <button type="button" class="btn-secondary" id="pasteBtn">Incolla</button>
+            <button type="button" class="btn-secondary" id="clearBtn">Svuota</button>
+          </div>
+        </div>
+        <textarea id="inputText" placeholder="Scrivi, incolla qui il testo oppure trascina un file .md..."></textarea>
+      </div>
+
+      <!-- Output -->
+      <div class="editor-card">
+        <div class="editor-header">
+          <div class="editor-title-wrap">
+            <label for="outputText">Testo formattato (Output)</label>
+            <div class="file-info">Sola lettura</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn-primary" id="copyBtn">Copia risultato</button>
+            <button type="button" class="btn-secondary" id="downloadMdBtn">Scarica .md</button>
+            <button type="button" class="btn-secondary" id="downloadTxtBtn">Scarica .txt</button>
+          </div>
+        </div>
+        <textarea id="outputText" readonly placeholder="Il testo formattato apparirà qui automaticamente..."></textarea>
+      </div>
+    </section>
+  </main>
+
+  <!-- Notifica per azioni utente -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Riferimenti agli elementi DOM
+      const inputTextEl = document.getElementById('inputText');
+      const outputTextEl = document.getElementById('outputText');
+      const newlineFlagEl = document.getElementById('newlineFlag');
+      const charThresholdEl = document.getElementById('charThreshold');
+      const wordThresholdEl = document.getElementById('wordThreshold');
+
+      const totalWordsCountEl = document.getElementById('totalWordsCount');
+      const longWordsLabelEl = document.getElementById('longWordsLabel');
+      const longWordsCountEl = document.getElementById('longWordsCount');
+      const longSentencesLabelEl = document.getElementById('longSentencesLabel');
+      const longSentencesCountEl = document.getElementById('longSentencesCount');
+
+      const mdFileInput = document.getElementById('mdFileInput');
+      const importMdBtn = document.getElementById('importMdBtn');
+      const loadedFileNameEl = document.getElementById('loadedFileName');
+
+      const pasteBtn = document.getElementById('pasteBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const downloadMdBtn = document.getElementById('downloadMdBtn');
+      const downloadTxtBtn = document.getElementById('downloadTxtBtn');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      let currentImportedFileBaseName = 'testo_formattato';
+
+      /**
+       * Mostra una notifica temporanea nell'angolo in basso a destra.
+       * @param {string} message - Messaggio da visualizzare.
+       */
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add('visible');
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+        }
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('visible');
+        }, 2600);
+      }
+
+      /**
+       * Estrae le parole valide (lettere Unicode o numeri) da una stringa.
+       * Esclude punteggiatura isolata o simboli.
+       * @param {string} str - Testo da analizzare.
+       * @returns {string[]} Array di parole estratte.
+       */
+      function extractWords(str) {
+        if (!str || !str.trim()) {
+          return [];
+        }
+        const matches = str.match(/[\p{L}\p{N}]+/gu);
+        return matches ? matches : [];
+      }
+
+      /**
+       * Formatta il testo inserendo un a-capo (\n) dopo ogni '.', '!' o '?'
+       * quando il flag è attivo, gestendo spazi multipli, ritorni a capo esistenti,
+       * punti sospensivi (...) e abbreviazioni comuni.
+       * @param {string} text - Testo grezzo.
+       * @param {boolean} addNewlines - Stato della checkbox.
+       * @returns {string} Testo formattato.
+       */
+      function formatText(text, addNewlines) {
+        if (!addNewlines) {
+          return text;
+        }
+        // Normalizza ritorni a capo Windows (\r\n) in \n
+        const normalized = text.replace(/\r\n/g, '\n');
+
+        // Abbreviazioni comuni (italiano/inglese) da non spezzare se seguite da minuscola o numero
+        const commonAbbr = new Set([
+          'sig', 'sigg', 'sig.ra', 'dott', 'dott.ssa', 'prof', 'prof.ssa',
+          'ing', 'arch', 'avv', 'geom', 'rag', 'on', 'sen', 'ecc', 'es',
+          'pag', 'pagg', 'cap', 'fig', 'tab', 'vol', 'art', 'cfr', 'vd',
+          'tel', 'cell', 'rif', 'spett', 'gent', 'egreg', 'ill', 'mr',
+          'mrs', 'ms', 'dr', 'st', 'vs', 'etc', 'e.g', 'i.e'
+        ]);
+
+        // Match di blocchi di punteggiatura terminale (. ! ?) seguiti da spazi o a-capo
+        // purché non siano a fine stringa
+        return normalized.replace(/([A-Za-zÀ-ÖØ-öø-ÿ.]*)([.!?]+)([ \t\n]+)(?=[^\s])/g, function (match, prefixWord, punct, whitespace, offset, fullStr) {
+          // Se è già presente un a-capo dopo la punteggiatura, normalizza a un singolo \n
+          if (whitespace.indexOf('\n') !== -1) {
+            return prefixWord + punct + '\n';
+          }
+
+          // Verifica se il token precedente è un'abbreviazione comune (es. "dott. ", "ecc. ")
+          if (punct === '.' && prefixWord) {
+            const cleanWord = prefixWord.replace(/^\.+/, '').toLowerCase();
+            if (commonAbbr.has(cleanWord)) {
+              const nextChar = fullStr.charAt(offset + match.length);
+              // Se la parola successiva inizia con minuscola o cifra, mantieni sulla stessa riga
+              if (nextChar && /[a-zà-öø-ÿ0-9]/.test(nextChar)) {
+                return prefixWord + punct + ' ';
+              }
+            }
+          }
+
+          // Inserisce l'a-capo dopo punteggiatura terminale (inclusi punti sospensivi '...' o '?!')
+          return prefixWord + punct + '\n';
+        });
+      }
+
+      /**
+       * Legge un intero non negativo da un input numerico.
+       * @param {HTMLInputElement} inputEl - Elemento input number.
+       * @param {number} fallback - Valore di ripiego se il campo è vuoto o non valido.
+       * @returns {number} Valore numerico intero >= 0.
+       */
+      function getNonNegativeInt(inputEl, fallback) {
+        const parsed = parseInt(inputEl.value, 10);
+        if (isNaN(parsed) || parsed < 0) {
+          return fallback;
+        }
+        return parsed;
+      }
+
+      /**
+       * Esegue l'aggiornamento completo di output e statistiche in tempo reale.
+       */
+      function updateAll() {
+        const rawText = inputTextEl.value;
+        const shouldBreakLines = newlineFlagEl.checked;
+        const minChars = getNonNegativeInt(charThresholdEl, 0);
+        const minWordsPerSentence = getNonNegativeInt(wordThresholdEl, 0);
+
+        // 1. Aggiornamento testo formattato
+        outputTextEl.value = formatText(rawText, shouldBreakLines);
+
+        // 2. Aggiornamento etichette dinamiche dei contatori
+        longWordsLabelEl.textContent = 'Parole con > ' + minChars + ' caratteri';
+        longSentencesLabelEl.textContent = 'Frasi con > ' + minWordsPerSentence + ' parole';
+
+        // 3. Conteggio totale parole e parole con > N caratteri
+        const allWords = extractWords(rawText);
+        totalWordsCountEl.textContent = allWords.length;
+
+        let longWordsCounter = 0;
+        for (let i = 0; i < allWords.length; i++) {
+          if (Array.from(allWords[i]).length > minChars) {
+            longWordsCounter++;
+          }
+        }
+        longWordsCountEl.textContent = longWordsCounter;
+
+        // 4. Conteggio frasi con > M parole
+        const rawSentences = rawText.split(/[.!?]+/);
+        let longSentencesCounter = 0;
+
+        for (let j = 0; j < rawSentences.length; j++) {
+          const segment = rawSentences[j].trim();
+          if (segment.length === 0) {
+            continue;
+          }
+          const wordsInSentence = extractWords(segment);
+          if (wordsInSentence.length > minWordsPerSentence) {
+            longSentencesCounter++;
+          }
+        }
+        longSentencesCountEl.textContent = longSentencesCounter;
+      }
+
+      /**
+       * Legge e carica un file Markdown (.md) tramite FileReader.
+       * @param {File} file - File selezionato o trascinato dall'utente.
+       */
+      function handleMarkdownFile(file) {
+        if (!file) {
+          return;
+        }
+
+        const fileName = file.name || '';
+        const isMarkdownExt = fileName.toLowerCase().endsWith('.md');
+        const isMarkdownMime = file.type === 'text/markdown' || file.type === 'text/x-markdown';
+
+        if (!isMarkdownExt && !isMarkdownMime) {
+          showToast('Formato non valido: seleziona un file .md');
+          return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function (event) {
+          inputTextEl.value = event.target.result || '';
+          loadedFileNameEl.textContent = 'File caricato: ' + fileName;
+          loadedFileNameEl.classList.add('active');
+          currentImportedFileBaseName = fileName.replace(/\.md$/i, '') || 'testo_formattato';
+          updateAll();
+          showToast('File "' + fileName + '" importato.');
+        };
+
+        reader.onerror = function () {
+          showToast('Errore durante la lettura del file.');
+        };
+
+        reader.readAsText(file, 'UTF-8');
+      }
+
+      /**
+       * Scarica il contenuto dell'output in formato .md o .txt.
+       * @param {string} extension - Estensione del file ('md' o 'txt').
+       */
+      function downloadOutputFile(extension) {
+        const content = outputTextEl.value;
+        if (!content) {
+          showToast('Nessun testo formattato da scaricare.');
+          return;
+        }
+
+        const mimeType = extension === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = currentImportedFileBaseName + '_formattato.' + extension;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('Download avviato (.' + extension + ').');
+      }
+
+      // Event listener per importazione file tramite pulsante
+      importMdBtn.addEventListener('click', function () {
+        mdFileInput.value = '';
+        mdFileInput.click();
+      });
+
+      mdFileInput.addEventListener('change', function (event) {
+        const file = event.target.files && event.target.files[0];
+        if (file) {
+          handleMarkdownFile(file);
+        }
+      });
+
+      // Drag & Drop file .md sulla textarea di input
+      inputTextEl.addEventListener('dragenter', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        inputTextEl.classList.add('drag-over');
+      });
+
+      inputTextEl.addEventListener('dragover', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        inputTextEl.classList.add('drag-over');
+      });
+
+      inputTextEl.addEventListener('dragleave', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        inputTextEl.classList.remove('drag-over');
+      });
+
+      inputTextEl.addEventListener('drop', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        inputTextEl.classList.remove('drag-over');
+
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (files && files.length > 0) {
+          handleMarkdownFile(files[0]);
+        }
+      });
+
+      // Event listener per aggiornamento istantaneo
+      inputTextEl.addEventListener('input', updateAll);
+      newlineFlagEl.addEventListener('change', updateAll);
+      charThresholdEl.addEventListener('input', updateAll);
+      wordThresholdEl.addEventListener('input', updateAll);
+
+      // Impedisce valori negativi alla perdita del focus sugli input numerici
+      charThresholdEl.addEventListener('blur', function () {
+        if (charThresholdEl.value === '' || parseInt(charThresholdEl.value, 10) < 0) {
+          charThresholdEl.value = '0';
+          updateAll();
+        }
+      });
+
+      wordThresholdEl.addEventListener('blur', function () {
+        if (wordThresholdEl.value === '' || parseInt(wordThresholdEl.value, 10) < 0) {
+          wordThresholdEl.value = '0';
+          updateAll();
+        }
+      });
+
+      // Pulsante "Incolla"
+      pasteBtn.addEventListener('click', async function () {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const clipText = await navigator.clipboard.readText();
+            inputTextEl.value = clipText;
+            updateAll();
+            showToast('Testo incollato dagli appunti.');
+          } else {
+            inputTextEl.focus();
+            showToast('Usa Ctrl+V (o Cmd+V) per incollare il testo.');
+          }
+        } catch (err) {
+          inputTextEl.focus();
+          showToast('Permesso appunti negato: usa Ctrl+V per incollare.');
+        }
+      });
+
+      // Pulsante "Svuota"
+      clearBtn.addEventListener('click', function () {
+        inputTextEl.value = '';
+        mdFileInput.value = '';
+        loadedFileNameEl.textContent = 'Nessun file importato';
+        loadedFileNameEl.classList.remove('active');
+        currentImportedFileBaseName = 'testo_formattato';
+        updateAll();
+        inputTextEl.focus();
+        showToast('Campo di testo svuotato.');
+      });
+
+      // Pulsante "Copia risultato"
+      copyBtn.addEventListener('click', function () {
+        const textToCopy = outputTextEl.value;
+        if (!textToCopy) {
+          showToast('Nessun testo da copiare.');
+          return;
+        }
+
+        outputTextEl.select();
+        outputTextEl.setSelectionRange(0, textToCopy.length);
+
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (err) {
+          copied = false;
+        }
+
+        if (copied) {
+          showToast('Testo formattato copiato negli appunti.');
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(textToCopy)
+            .then(function () {
+              showToast('Testo formattato copiato negli appunti.');
+            })
+            .catch(function () {
+              showToast('Impossibile copiare automaticamente. Seleziona e usa Ctrl+C.');
+            });
+        } else {
+          showToast('Impossibile copiare automaticamente. Seleziona e usa Ctrl+C.');
+        }
+
+        window.getSelection().removeAllRanges();
+      });
+
+      // Pulsanti Download .md e .txt
+      downloadMdBtn.addEventListener('click', function () {
+        downloadOutputFile('md');
+      });
+
+      downloadTxtBtn.addEventListener('click', function () {
+        downloadOutputFile('txt');
+      });
+
+      // Inizializzazione al caricamento
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
