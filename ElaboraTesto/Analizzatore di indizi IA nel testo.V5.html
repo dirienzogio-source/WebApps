@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analizzatore di indizi IA nel testo — V5</title>
+<style>
+:root{
+  --bg:#fafaf8; --panel:#ffffff; --ink:#1c2024; --mute:#5c6670; --line:#dcdfe3;
+  --accent:#2c5fb3; --accent-soft:#dbe6f8; --warn-bg:#fff4d6; --warn-ink:#6b4a00;
+  --m1:#ffd9a8; --m2:#cfe3ff; --m3:#e3d4ff; --m4:#c8efd6; --m5:#f9d3e3;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#15181c; --panel:#1d2127; --ink:#e6e9ec; --mute:#98a2ad; --line:#323943;
+    --accent:#7aa7ec; --accent-soft:#263b5c; --warn-bg:#3a2f10; --warn-ink:#f1d48a;
+    --m1:#6b4a1c; --m2:#24436e; --m3:#47337a; --m4:#1f5a3d; --m5:#6a2b4a;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0 0 16px}
+.note{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:10px 14px;font-size:14px;margin:0 0 16px}
+textarea{width:100%;min-height:230px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+textarea:focus,input:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:hover{filter:brightness(.97)}
+.hint{color:var(--mute);font-size:13px}
+.hidden{display:none!important}
+.score-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.big .pct{font-size:56px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.big .verdict{font-size:17px;font-weight:600}
+.scale{position:relative;height:14px;border-radius:7px;background:var(--accent-soft);margin:16px 0 4px}
+.scale .fill{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--accent)}
+.scale .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.45}
+.scale-labels{position:relative;height:16px;font-size:12px;color:var(--mute)}
+.scale-labels span{position:absolute;transform:translateX(-50%)}
+.stats{color:var(--mute);font-size:13px;margin-top:8px}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 12px;font-size:13px;margin-top:10px}
+.ind{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.ind-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.ind-name{font-weight:650}
+.ind-meta{color:var(--mute);font-size:13px}
+.bar{height:10px;border-radius:5px;background:var(--accent-soft);margin:8px 0 4px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.met{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:13.5px;margin-top:6px}
+.met .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.met .s{font-variant-numeric:tabular-nums;color:var(--mute);text-align:right;min-width:76px}
+.thr{color:var(--mute);font-size:12px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--accent);font-size:13.5px}
+.ex{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink)}
+.ex li{margin-bottom:6px}
+.total{display:flex;justify-content:space-between;font-weight:650;padding:8px 4px}
+.hl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 16px;max-height:420px;overflow:auto;font-size:14px}
+.hl p{margin:10px 0}
+mark{border-radius:3px;padding:0 1px;color:inherit}
+mark.m1{background:var(--m1)} mark.m2{background:var(--m2)} mark.m3{background:var(--m3)} mark.m4{background:var(--m4)} mark.m5{background:var(--m5)}
+.rw{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px 4px;overflow-x:auto}
+.rw .pt{cursor:pointer}.rw .ring{fill:none;stroke:var(--ink);stroke-width:1.6;opacity:0;pointer-events:none}.rw .ring.on{opacity:.9}
+.sl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;max-height:340px;overflow-y:auto;line-height:1.8;font-size:14.5px}
+.sl .sn{cursor:pointer;border-radius:4px;padding:1px 2px}.sl .sn:hover{background:var(--line)}
+.sl .sn.band{background:var(--m2)}.sl .sn.on{outline:2px solid var(--accent)}
+.sl .bd{display:none;font-size:11px;font-weight:650;background:var(--accent);color:#fff;border-radius:9px;padding:0 6px;margin-left:4px}.sl .sn.on .bd{display:inline-block}
+mark.mw{background:var(--accent);color:#fff;border-radius:3px}
+.wl{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow-y:auto;margin-bottom:8px}
+.wl .chip2{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:3px 10px;font-size:13px;cursor:pointer}
+.wl .chip2 b{font-weight:650;margin-left:6px;color:var(--accent)}.wl .chip2.on{background:var(--accent);color:#fff}.wl .chip2.on b{color:#fff}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.legend mark{padding:1px 6px}
+.cal{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.cal table{border-collapse:collapse;width:100%;font-size:13.5px}
+.cal td,.cal th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
+.cal input{width:78px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.limits li{margin-bottom:6px}
+.limits{color:var(--ink);font-size:14px;padding-left:20px}
+.dz{outline:2px dashed var(--accent)!important;outline-offset:2px}
+.fileinfo{color:var(--mute);font-size:13px}
+.sig{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sig:last-child{border-bottom:0}
+.chip{font-size:12px;font-weight:650;border:1px solid var(--line);border-radius:999px;padding:1px 9px;white-space:nowrap;align-self:start}
+.chip.found{background:var(--accent-soft);border-color:var(--accent)}
+.sig .d{color:var(--mute);grid-column:2}
+pre.payload{font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;background:var(--accent-soft);border-radius:6px;padding:8px 10px;margin:4px 0 10px}
+.inv-table{border-collapse:collapse;width:100%;font:12px ui-monospace,Menlo,Consolas,monospace}
+.inv-table th,.inv-table td{padding:3px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+textarea.rep{min-height:140px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace}
+@media (max-width:560px){.big .pct{font-size:44px}.met{grid-template-columns:1fr auto}.met .s{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Analizzatore di indizi di scrittura da IA <span class="hint">V5</span></h1>
+  <p class="sub">Incolla un testo in italiano oppure importa un file <b>.md</b>/<b>.txt</b>: l’app misura undici indizi stilistici (di cui due «solo positivi»), ne pesa il contributo e calcola un punteggio finale.</p>
+  <div class="note"><b>Non è un rilevatore.</b> Misura regolarità stilistiche tipiche dei testi generati da IA, ma anche dei testi accademici formali scritti da persone. Il punteggio finale è una media pesata di indizi, <b>non una probabilità statistica</b>: le soglie non sono state calibrate su un corpus di testi di origine nota.</div>
+
+  <label for="txt" class="hint">Testo da analizzare — incollato qui o importato da file (markdown ammesso: titoli, tabelle, elenchi, link, grassetti, bibliografia e righe sotto le 25 parole vengono ignorati o ripuliti)</label>
+  <textarea id="txt" spellcheck="false" placeholder="Incolla qui il testo…"></textarea>
+  <div class="row">
+    <button class="primary" id="go">Analizza</button>
+    <button id="pick">Importa file .md / .txt…</button>
+    <input type="file" id="file" class="hidden" accept=".md,.markdown,.txt,text/markdown,text/plain">
+    <button id="sample">Esempio con watermark</button>
+    <label class="hint"><input type="checkbox" id="clean"> Rimuovi i caratteri invisibili prima dell’analisi</label>
+    <button id="clear">Pulisci</button>
+    <span class="hint" id="count"></span><span class="fileinfo" id="fileinfo"></span>
+    <span class="hint">Ctrl/⌘ + Invio per analizzare · puoi anche trascinare il file sulla casella</span>
+  </div>
+
+  <div id="err" class="warn hidden"></div>
+
+  <section id="invSec" class="hidden">
+    <h2>Caratteri invisibili / watermark (informativo)</h2>
+    <div class="score-card" id="invBox"></div>
+  </section>
+
+  <section id="result" class="hidden">
+    <h2>Risultato</h2>
+    <div class="score-card">
+      <div class="big"><span class="pct" id="pct">0%</span><span class="verdict" id="verdict"></span></div>
+      <div class="scale"><div class="fill" id="fill"></div><div class="tick" style="left:35%"></div><div class="tick" style="left:65%"></div></div>
+      <div class="scale-labels"><span style="left:17.5%">pochi indizi</span><span style="left:50%">indizi misti</span><span style="left:82.5%">molti indizi</span></div>
+      <div class="stats" id="stats"></div>
+      <div id="warns"></div>
+    </div>
+
+    <h2>Indizi misurati, peso e contributo</h2>
+    <div id="inds"></div>
+    <div class="total"><span>Punteggio finale (somma dei contributi)</span><span id="sum"></span></div>
+
+    <h2>Segnali dal documento intero (informativi)</h2>
+    <p class="hint" style="margin-top:-4px">Segnali di assemblaggio o intervento manuale, misurabili solo con il documento completo. <b>Non entrano nel punteggio finale</b>: sono pochi, di natura diversa e senza una base per pesarli.</p>
+    <div class="score-card" id="doc"></div>
+
+    <h2>Onda del ritmo (informativo)</h2>
+    <p class="hint" style="margin-top:-4px">Lunghezza in parole di ogni periodo (stessi periodi dell’indizio 6). Linea tratteggiata = media; fascia azzurra = 18–40 parole. Clic su un punto o su una frase per collegarli. <b>Non modifica il punteggio</b>: è solo una vista dell’indizio 6.</p>
+    <div class="rw" id="rw"></div>
+    <div class="legend" style="margin-top:8px"><span><mark class="m2">frase di 18–40 parole</mark></span><span class="hint" id="rwstat"></span></div>
+    <div class="sl" id="sl"></div>
+
+    <h2>Parole più frequenti (senza parole vuote)</h2>
+    <p class="hint" style="margin-top:-4px">Clic su una parola qui sotto, oppure su una parola nel testo evidenziato, per marcarne tutte le occorrenze; secondo clic per togliere. Utile per costruire il lessico spia. <b>Non modifica il punteggio</b>.</p>
+    <div class="wl" id="wl"></div>
+
+    <h2>Testo con gli indizi evidenziati</h2>
+    <div class="legend">
+      <span><mark class="m1">non … ma / non implica</mark> indizio 1</span>
+      <span><mark class="m2">formule prudenziali</mark> indizio 2</span>
+      <span><mark class="m3">connettivi</mark> indizio 3</span>
+      <span><mark class="m4">— … • → ✓</mark> indizio 7</span>
+      <span><mark class="m5">lessico spia</mark> indizio 8</span>
+    </div>
+    <div class="hl" id="hl"></div>
+
+    <h2>Rapporto testuale</h2>
+    <div class="row" style="margin-top:0"><button id="copy">Copia rapporto</button><span class="hint" id="copied"></span></div>
+    <textarea class="rep" id="rep" readonly></textarea>
+  </section>
+
+  <h2>Calibrazione (soglie e pesi)</h2>
+  <details class="cal" id="calbox">
+    <summary>Modifica pesi e soglie</summary>
+    <p class="hint">Ogni misura è convertita in un punteggio 0–100 con interpolazione lineare: 0 al valore «umano», 100 al valore «IA». I pesi vengono normalizzati. Le soglie predefinite sono stime a priori, non calibrate su dati.</p>
+    <div id="calbody"></div>
+    <div class="row"><button id="recalc">Ricalcola</button><button id="reset">Ripristina predefiniti</button></div>
+  </details>
+
+  <h2>Limiti</h2>
+  <ul class="limits">
+    <li>Un testo umano rifinito con un LLM, o un testo umano molto formale, può ottenere punteggi alti; un testo generato e poi riscritto a mano può ottenerli bassi.</li>
+    <li>L’indizio 5 (pochi dati concreti) dipende dal genere: ha senso per testi tecnico-scientifici, non per prosa narrativa o saggistica.</li>
+    <li>Sotto circa 600 parole le metriche per periodo e per paragrafo sono instabili.</li>
+    <li>I segnali dal documento intero (bibliografia non citata, decimali misti, tabelle con notazioni diverse, paragrafo anomalo) richiedono un testo completo con bibliografia e tabelle markdown; se mancano risultano «non valutabili». Non modificano la percentuale.</li>
+    <li>L’indizio 7 è «solo positivo»: se i marcatori sono presenti sposta il punteggio verso 100, se mancano non lo abbassa. Le soglie sono stime a priori, non calibrate. Virgolette curve, apostrofi curvi e trattini lunghi inseriti in automatico da Word o Docs non sono contati.</li>
+    <li>L’indizio 8 (lessico spia) è «solo positivo» e a peso basso (4%). La lista predefinita è corta di proposito: per l’italiano non esiste una lista con metodo verificabile (le liste circolanti, anche quella della app Gemini analizzata, non hanno una fonte rigorosa; le evidenze solide riguardano l’inglese). Connettivi generici e termini di dominio (es. «dinamic*») sono esclusi perché comuni nei testi umani; puoi modificare la lista nella calibrazione.</li>
+    <li>Indizio 9 (nominalizzazioni): la direzione è sostenuta da uno studio su testi inglesi (Reinhart et al., PNAS 2025: 1,5–2 volte più nominalizzazioni negli LLM); la soglia italiana è una stima a priori. Indizio 10 (Gulpease): evidenza mista, peso basso. Indizio 11 (MATTR): direzione contestata in letteratura, peso 0 (calcolato e mostrato, non incide). I passivi sono esclusi dal punteggio: negli studi i passivi senza agente sono <i>meno</i> frequenti negli LLM, quindi non sono un indizio equivalente.</li>
+    <li>Il controllo dei caratteri invisibili vale solo per il testo ricevuto: file convertiti o testi incollati possono aver già perso questi caratteri. Una sua assenza non prova nulla, la sua presenza indica copia o manomissione, non per forza IA.</li>
+  </ul>
+</main>
+
+<script>
+(function (root) {
+'use strict';
+
+const LET = 'A-Za-zÀ-ÖØ-öø-ÿ';
+const WORD_RE = new RegExp('[' + LET + '][' + LET + "'’]*", 'g');
+const MATH_RE = /[=∫∑Σ≈≤≥±×∂∇√⁰-⁹₀-₉ᵀᴴ]/;
+const STOP = new Set(('il lo la i gli le un uno una di a da in con su per tra fra e ed o ma che chi cui non è sono si se come anche ' +
+  'più al allo alla ai agli alle del dello della dei degli delle dal dallo dalla dai dagli dalle nel nello nella nei negli nelle ' +
+  'sul sullo sulla sui sugli sulle ha hanno essere viene vengono può possono deve devono tale tali questo questa questi queste ' +
+  'quello quella ciò loro suo sua suoi sue ne ci mi ti vi ogni solo sia quando dove mentre quindi pertanto dunque inoltre ' +
+  'invece tuttavia dopo prima durante verso sotto sopra entro oltre già ancora poiché perché però nonché').split(/\s+/));
+const IT_MARK = new Set('il di che e la per un in con non una del della le dei sono è si come da al nel'.split(' '));
+
+// ---------- pattern ----------
+const RX = {
+  contrast: [
+    /\bnon\b(?!\s+solo\b)[^.;:!?]{0,150}?\b(?:ma|bensì)\b/gi,
+    /\bnon\s+(?:coincid\w+|equival\w+|implic\w+|costituisc\w+|garantisc\w+|signific\w+|esaurisc\w+|elimin\w+|bast\w+|è\s+(?:sufficiente|lecito|ammissibile|generalmente|in\s+generale)|sono\s+(?:sufficienti|equivalenti|intercambiabili)|può\s+essere\s+(?:identificat|interpretat|trasferit|utilizzat)\w+)/gi
+  ],
+  hedge: [
+    /\bsenza\s+(?:attribuire|assumere|assegnare|trasferire|introdurre|considerare|presupporre|imporre|fissare|rivendicare|elimin\w+)\b/gi,
+    /\bevitando\s+di\b/gi,
+    /\bin\s+questa\s+(?:fase|sede)\b/gi,
+    /\bnon\s+si\s+(?:assegn|assum|fiss|rivendic)\w+/gi,
+    /\b(?:deve|devono|va|vanno)\s+(?:essere\s+)?(?:intes|interpretat|trattat|distint|verificat|motivat|specificat)\w+/gi,
+    /\bcon\s+(?:cautela|prudenza)\b/gi,
+    /\ba\s+(?:priori|posteriori)\b/gi,
+    /\b(?:occorre|occorrerà|occorrono|è\s+opportuno|è\s+necessario)\s+(?:distinguere|specificare|considerare|definire|verificare|documentare)\b/gi,
+    /\bla\s+presente\s+(?:ricerca|tesi|bozza|formulazione|analisi|metodologia|trattazione)\b/gi,
+    /\bsubordinatamente\b|\bcompatibilmente\s+con\b/gi
+  ],
+  conn: /\b(?:pertanto|dunque|ne\s+consegue|ne\s+deriva|in\s+tal\s+modo|in\s+questa\s+prospettiva|di\s+conseguenza|occorre(?:rà)?|occorrono)\b/gi,
+  connPara: /\b(?:pertanto|dunque|ne\s+consegue|ne\s+deriva)\b/i,
+  typo: /\s—\s|[…•▪◦→⇒✓✔❤]/g
+};
+
+// Lessico spia predefinito: solo termini con un riscontro (debole) in una fonte italiana, privi di ambiguità tecnica
+// nel testo analizzato. Modificabile dall'utente. Vedi note nell'interfaccia.
+const DEFAULT_LEXICON = ['in conclusione', 'innovativ*', 'stimolant*', 'agevol*', 'efficient*', 'efficienz*'];
+
+function lexHits(text, terms) {
+  const hits = [];
+  const T = (terms || []).map(s => String(s).trim().toLowerCase()).filter(s => s && s[0] !== '#');
+  for (const term of T) {
+    const pre = term.endsWith('*');
+    const core = (pre ? term.slice(0, -1) : term).trim();
+    if (!core) continue;
+    const body = core.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+    const re = new RegExp('(^|[^\\p{L}])(' + body + (pre ? '\\p{L}*' : '') + ')(?![\\p{L}])', 'giu');
+    for (const m of text.matchAll(re)) hits.push({ index: m.index + m[1].length, length: m[2].length, term });
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+function mattr(tokens, w) {
+  if (tokens.length <= w) return new Set(tokens).size / (tokens.length || 1);
+  const cnt = new Map(); let uniq = 0, sum = 0, n = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const a = tokens[i]; const c = (cnt.get(a) || 0) + 1; cnt.set(a, c); if (c === 1) uniq++;
+    if (i >= w) { const b = tokens[i - w]; const d = cnt.get(b) - 1; cnt.set(b, d); if (d === 0) uniq--; }
+    if (i >= w - 1) { sum += uniq / w; n++; }
+  }
+  return sum / n;
+}
+
+// ---------- default configuration ----------
+// thr: [valore "umano" -> punteggio 0, valore "IA" -> punteggio 100]
+const DEFAULT_CFG = {
+  weights: { c1: 0.22, c2: 0.22, c3: 0.15, c4: 0.15, c5: 0.12, c6: 0.14, c7: 0.06, c8: 0.04, c9: 0.08, c10: 0.04, c11: 0 },
+  thr: {
+    c1a: [1.0, 8.0], c1b: [0.10, 0.40],
+    c2a: [0.5, 4.0], c2b: [0.10, 0.45],
+    c3a: [2.0, 9.0], c3b: [0.10, 0.45],
+    c4a: [0.03, 0.30], c4b: [0.005, 0.05],
+    c5a: [40, 8], c5b: [0.35, 0.80],
+    c6a: [0.62, 0.40], c6b: [0.45, 0.70],
+    c7a: [1.0, 6.0],
+    c8a: [0.5, 4.0],
+    c9a: [5.0, 11.0],
+    c10a: [55, 35],
+    c11a: [75, 90]
+  }
+};
+const META = [
+  { id: 'c1', name: 'Costruzione «non X, ma Y»', desc: 'Frasi con negazione-contrasto («non … ma», «non coincide», «non implica», «non costituisce»…).' },
+  { id: 'c2', name: 'Chiusure prudenziali e metadiscorso', desc: 'Formule di cautela («senza attribuire…», «evitando di…», «in questa fase non…», «la presente ricerca»…), anche in chiusura di paragrafo.' },
+  { id: 'c3', name: 'Connettivi ripetuti', desc: '«pertanto», «dunque», «ne consegue», «ne deriva», «in tal modo», «occorre»…: densità e diffusione tra i paragrafi.' },
+  { id: 'c4', name: 'Ridondanza concettuale', desc: 'Paragrafi quasi sovrapponibili per contenuto (coseno tf-idf) e sequenze di parole ripetute fra paragrafi diversi.' },
+  { id: 'c5', name: 'Astrazione senza dati', desc: 'Pochi numeri, formule e dati concreti rispetto alla lunghezza del testo.' },
+  { id: 'c6', name: 'Uniformità stilistica', desc: 'Lunghezza dei periodi molto regolare (bassa variabilità, quasi tutti i periodi di 18–40 parole).' },
+  { id: 'c7', name: 'Marcatori tipografici da LLM (solo positivo)', desc: 'Em dash spaziato, ellissi «…», «•», frecce «→ ⇒», «✓», «❤». Se presenti aggiungono evidenza (peso = frazione del divario verso 100); se assenti non abbassano il punteggio, perché l’assenza non prova un’origine umana. Esclusi per scelta: × ÷ − ° ± © ™ ’ “ ” – « ».' },
+  { id: 'c8', name: 'Lessico spia (solo positivo)', desc: 'Termini dell’elenco modificabile (predefinito: «in conclusione», innovativ*, stimolant*, agevol*, efficient*, efficienz*). Riscontro debole: un solo articolo divulgativo italiano senza metodo dichiarato; i termini dell’app Gemini e i connettivi generici (inoltre, tuttavia) non hanno riscontro e sono esclusi. Solo positivo: se assente non abbassa il punteggio.' },
+  { id: 'c9', name: 'Stile nominale (nominalizzazioni)', desc: 'Densità di nomi in -zione, -mento, -ità, -ezza. Più alta = più IA: gli LLM ne usano 1,5–2 volte più delle persone (Reinhart et al., PNAS 2025, testi inglesi; effetto non verificato sull’italiano). Soglie a priori.' },
+  { id: 'c10', name: 'Leggibilità Gulpease bassa', desc: 'Indice Gulpease più basso = testo più difficile. Direzione sostenuta da parte della letteratura (testi inglesi) e contraddetta da altri studi: peso basso. Soglie a priori.' },
+  { id: 'c11', name: 'Diversità lessicale (MATTR)', desc: 'Type-token ratio su finestra mobile di 100 parole, indipendente dalla lunghezza. La letteratura è contraddittoria sulla direzione (diversi studi trovano valori più alti negli LLM, altri più bassi): peso predefinito 0.' }
+];
+
+// ---------- utils ----------
+const words = s => (s.match(WORD_RE) || []);
+const lerp = (v, h, a) => { const t = (v - h) / (a - h); return Math.max(0, Math.min(1, t)) * 100; };
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+const std = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) * (x - m)))); };
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const snip = (s, n) => (s.length > n ? s.slice(0, n - 1).trim() + '…' : s);
+
+function prepare(raw) {
+  let t = String(raw || '').replace(/^﻿/, '').replace(/\r/g, '');
+  t = t.replace(/^(?:---|\+\+\+)\n[\s\S]*?\n(?:---|\+\+\+)\n/, ''); // front matter
+  t = t.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, '\n').replace(/`([^`\n]*)`/g, '$1');
+  t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]\n]+)\]\((?:[^)\n]*)\)/g, '$1').replace(/<[^>\n]+>/g, '');
+  t = t.replace(/\\([^A-Za-z0-9\s])/g, '$1').replace(/\*\*|__/g, '').replace(/^[ \t]*#{1,6}[ \t]*/gm, '');
+  t = t.replace(/^[ \t]*>[ \t]?/gm, '').replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, '');
+  t = t.replace(/\*([^*\n]+)\*/g, '$1').replace(/(^|\s)_([^_\n]+)_(?=\s|[.,;:!?)]|$)/gm, '$1$2');
+  t = t.split('\n').filter(l => !/^\s*\[\d+\]/.test(l) && !/\bdoi:\s*10\./i.test(l)).join('\n'); // voci bibliografiche
+  t = t.replace(/\[\s*\d+(?:\s*[–—\-,;]\s*\d+)*\s*\]/g, '');
+  const lines = t.split('\n').map(s => s.trim()).filter(Boolean)
+    .filter(l => !/^\|/.test(l) && !/^[-–—_=*]{3,}$/.test(l) && (l.match(/\t/g) || []).length < 2);
+  const body = [], formula = [];
+  for (const l of lines) {
+    const n = words(l).length;
+    if (n >= 25) body.push(l);
+    else if (MATH_RE.test(l) && n >= 1) formula.push(l);
+  }
+  return { body, formula, all: lines.join('\n') };
+}
+
+function sentences(p) {
+  return p.replace(/([.!?…])\s+(?=[A-ZÀ-ÖØ-Þ“"«(])/g, '$1\u0001').split('\u0001').map(s => s.trim()).filter(Boolean);
+}
+
+function ranges(s, list) {
+  const out = [];
+  for (const rx of list) for (const m of s.matchAll(rx)) out.push([m.index, m.index + m[0].length]);
+  return out;
+}
+
+function stems(p) {
+  return words(p.toLowerCase()).map(w => w.replace(/['’]/g, '')).filter(w => w.length > 3 && !STOP.has(w)).map(w => w.slice(0, 6));
+}
+
+function cosines(paras) {
+  const N = paras.length;
+  const toks = paras.map(stems);
+  const df = new Map();
+  toks.forEach(t => new Set(t).forEach(w => df.set(w, (df.get(w) || 0) + 1)));
+  const vecs = toks.map(t => {
+    const tf = new Map();
+    t.forEach(w => tf.set(w, (tf.get(w) || 0) + 1));
+    const v = new Map(); let n2 = 0;
+    tf.forEach((c, w) => { const x = (1 + Math.log(c)) * Math.log(N / df.get(w)); if (x > 0) { v.set(w, x); n2 += x * x; } });
+    return { v, n: Math.sqrt(n2) };
+  });
+  const best = new Array(N).fill(0), partner = new Array(N).fill(-1);
+  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+    const a = vecs[i], b = vecs[j];
+    if (!a.n || !b.n) continue;
+    let dot = 0;
+    const [s, l] = a.v.size < b.v.size ? [a.v, b.v] : [b.v, a.v];
+    s.forEach((x, w) => { const y = l.get(w); if (y) dot += x * y; });
+    const c = dot / (a.n * b.n);
+    if (c > best[i]) { best[i] = c; partner[i] = j; }
+    if (c > best[j]) { best[j] = c; partner[j] = i; }
+  }
+  // ripetizione di 4-grammi di parole piene fra paragrafi diversi
+  const gdf = new Map();
+  toks.forEach(t => { const g = new Set(); for (let i = 0; i + 4 <= t.length; i++) g.add(t.slice(i, i + 4).join(' ')); g.forEach(x => gdf.set(x, (gdf.get(x) || 0) + 1)); });
+  let rep = 0; gdf.forEach(c => { if (c >= 2) rep++; });
+  return { best, partner, gramRep: gdf.size ? rep / gdf.size : 0 };
+}
+
+// ---------- analisi ----------
+function analyze(raw, userCfg) {
+  const cfg = {
+    weights: Object.assign({}, DEFAULT_CFG.weights, (userCfg && userCfg.weights) || {}),
+    thr: Object.assign({}, DEFAULT_CFG.thr, (userCfg && userCfg.thr) || {}),
+    lexicon: (userCfg && Array.isArray(userCfg.lexicon)) ? userCfg.lexicon : DEFAULT_LEXICON
+  };
+  const P = prepare(raw);
+  const paras = P.body.slice(0, 400);
+  const sents = [];
+  paras.forEach((p, pi) => sentences(p).forEach(s => sents.push({ pi, s })));
+  const W = paras.reduce((a, p) => a + words(p).length, 0);
+  const res = { cfg, stats: { words: W, paragraphs: paras.length, sentences: sents.length }, warnings: [] };
+  if (W < 150 || paras.length < 3) {
+    res.error = 'Testo troppo breve: servono almeno ~150 parole in almeno 3 paragrafi di prosa (≥25 parole ciascuno). Le righe brevi, i titoli e le tabelle vengono ignorati.';
+    return res;
+  }
+  const all = words(paras.join(' ').toLowerCase());
+  const itShare = all.filter(w => IT_MARK.has(w)).length / all.length;
+  if (itShare < 0.18) res.warnings.push('Il testo non sembra italiano: le soglie sono tarate sull’italiano accademico.');
+  if (W < 600) res.warnings.push('Campione corto (' + W + ' parole): le metriche sono instabili.');
+  if (paras.length < 8) res.warnings.push('Pochi paragrafi: le metriche per paragrafo sono poco affidabili.');
+
+  const per1k = n => n / W * 1000;
+  const lastS = paras.map(p => { const ss = sentences(p); return ss[ss.length - 1] || ''; });
+  const metric = (key, label, value, display) => {
+    const [h, a] = cfg.thr[key];
+    return { key, label, value, display, human: h, ai: a, score: lerp(value, h, a) };
+  };
+  const out = [];
+  const add = (id, metrics, examples, bonus) => {
+    const m = META.find(x => x.id === id);
+    const score = mean(metrics.map(x => x.score));
+    const w = cfg.weights[id];
+    out.push({ id, name: m.name, desc: m.desc, weight: w, metrics, score, examples, bonus: !!bonus });
+  };
+
+  // c1
+  const c1s = sents.filter(x => ranges(x.s, RX.contrast).length);
+  const c1p = new Set(c1s.map(x => x.pi));
+  add('c1', [
+    metric('c1a', 'frasi con costruzione ogni 1000 parole', per1k(c1s.length), per1k(c1s.length).toFixed(1)),
+    metric('c1b', 'paragrafi con almeno una costruzione', c1p.size / paras.length, (c1p.size / paras.length * 100).toFixed(0) + '%')
+  ], c1s.slice(0, 5).map(x => snip(x.s, 230)));
+
+  // c2
+  const hedgeS = sents.filter(x => ranges(x.s, RX.hedge).length);
+  const closing = lastS.filter(s => ranges(s, RX.hedge).length || ranges(s, RX.contrast).length);
+  add('c2', [
+    metric('c2a', 'formule prudenziali ogni 1000 parole', per1k(hedgeS.length), per1k(hedgeS.length).toFixed(1)),
+    metric('c2b', 'paragrafi chiusi da formula prudenziale/contrastiva', closing.length / paras.length, (closing.length / paras.length * 100).toFixed(0) + '%')
+  ], hedgeS.slice(0, 5).map(x => snip(x.s, 230)));
+
+  // c3
+  const connHits = sents.reduce((a, x) => a + (x.s.match(RX.conn) || []).length, 0);
+  const connPar = paras.filter(p => RX.connPara.test(p)).length;
+  const connEx = sents.filter(x => RX.connPara.test(x.s)).slice(0, 5).map(x => snip(x.s, 230));
+  add('c3', [
+    metric('c3a', 'connettivi «forti» ogni 1000 parole', per1k(connHits), per1k(connHits).toFixed(1)),
+    metric('c3b', 'paragrafi con pertanto/dunque/ne consegue/ne deriva', connPar / paras.length, (connPar / paras.length * 100).toFixed(0) + '%')
+  ], connEx);
+
+  // c4
+  const cs = cosines(paras);
+  const T = 0.30;
+  const nearDup = cs.best.filter(x => x >= T).length;
+  const pairs = []; const seen = new Set();
+  cs.best.forEach((c, i) => { const j = cs.partner[i]; const k = Math.min(i, j) + '-' + Math.max(i, j); if (c >= T && !seen.has(k)) { seen.add(k); pairs.push({ i, j, c }); } });
+  pairs.sort((a, b) => b.c - a.c);
+  add('c4', [
+    metric('c4a', 'paragrafi con un «gemello» (coseno ≥ ' + T.toFixed(2) + ')', nearDup / paras.length, (nearDup / paras.length * 100).toFixed(0) + '%'),
+    metric('c4b', '4-grammi di parole piene ripetuti fra paragrafi', cs.gramRep, (cs.gramRep * 100).toFixed(1) + '%')
+  ], pairs.slice(0, 4).map(p => 'Similarità ' + p.c.toFixed(2) + ' — «' + snip(paras[p.i], 110) + '»  ↔  «' + snip(paras[p.j], 110) + '»'));
+
+  // c5
+  let numTok = 0, mathSym = 0;
+  const concrete = paras.map(p => {
+    let n = 0;
+    p.split(/\s+/).forEach(t => { if (/\d/.test(t) && !/^\(?(?:19|20)\d\d[.,;:)]*$/.test(t)) n++; });
+    const ms = (p.match(new RegExp(MATH_RE.source, 'g')) || []).length;
+    numTok += n; mathSym += ms;
+    return n + ms;
+  });
+  const conc = numTok + mathSym + 2 * P.formula.length;
+  const barren = concrete.filter(x => x === 0).length;
+  add('c5', [
+    metric('c5a', 'dati concreti (numeri, formule) ogni 1000 parole', per1k(conc), per1k(conc).toFixed(1)),
+    metric('c5b', 'paragrafi senza alcun numero o formula', barren / paras.length, (barren / paras.length * 100).toFixed(0) + '%')
+  ], paras.filter((p, i) => concrete[i] === 0).slice(0, 3).map(p => 'Paragrafo senza dati: «' + snip(p, 200) + '»'));
+
+  // c6
+  const rhy = sents.map(x => ({ pi: x.pi, s: x.s, n: words(x.s).length })).filter(x => x.n >= 3);
+  const lens = rhy.map(x => x.n);
+  res.rhythm = { items: rhy, mean: mean(lens), sd: std(lens) };
+  const cv = std(lens) / mean(lens);
+  const band = lens.filter(n => n >= 18 && n <= 40).length / lens.length;
+  add('c6', [
+    metric('c6a', 'variabilità della lunghezza dei periodi (CV)', cv, cv.toFixed(2)),
+    metric('c6b', 'periodi di 18–40 parole', band, (band * 100).toFixed(0) + '%')
+  ], ['Lunghezza media: ' + mean(lens).toFixed(1) + ' parole/periodo; deviazione standard: ' + std(lens).toFixed(1) + '; mediana: ' + lens.slice().sort((a, b) => a - b)[Math.floor(lens.length / 2)] + '.']);
+
+  // c7 — solo positivo
+  const typoHits = [...P.all.matchAll(RX.typo)];
+  add('c7', [
+    metric('c7a', 'marcatori tipografici ogni 1000 parole', per1k(typoHits.length), per1k(typoHits.length).toFixed(1))
+  ], typoHits.slice(0, 5).map(m => '…' + P.all.slice(Math.max(0, m.index - 35), m.index + m[0].length + 35).replace(/\s+/g, ' ') + '…'), true);
+
+  // c8 — lessico spia (solo positivo)
+  const bodyText = paras.join('\n');
+  const lexH = lexHits(bodyText, cfg.lexicon);
+  add('c8', [
+    metric('c8a', 'termini del lessico spia ogni 1000 parole', per1k(lexH.length), per1k(lexH.length).toFixed(1))
+  ], lexH.slice(0, 5).map(h => '…' + bodyText.slice(Math.max(0, h.index - 35), h.index + h.length + 35).replace(/\s+/g, ' ') + '…'), true);
+
+  // c9 — nominalizzazioni (più alta = più IA)
+  const wordsLC = bodyText.toLowerCase().replace(/['’]/g, ' ').match(/\p{L}+/gu) || [];
+  const nomRe = /^\p{L}{4,}(?:zione|zioni|mento|menti|ità|ezza|ezze)$/u;
+  const nomList = wordsLC.filter(w => nomRe.test(w));
+  const nomD = nomList.length / (wordsLC.length || 1) * 100;
+  const nomFreq = {}; nomList.forEach(w => { nomFreq[w] = (nomFreq[w] || 0) + 1; });
+  const nomTop = Object.entries(nomFreq).sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0] + ' (' + e[1] + ')').join(', ');
+  add('c9', [
+    metric('c9a', 'nominalizzazioni ogni 100 parole', nomD, nomD.toFixed(1) + '%')
+  ], ['Trovate ' + nomList.length + ' forme in -zione, -mento, -ità, -ezza su ' + wordsLC.length + ' parole. Più frequenti: ' + nomTop + '.',
+      'Il conteggio per suffisso include anche nomi non deverbali (per esempio «momento», «università»): senza lessico di riferimento non si distinguono.']);
+
+  // c10 — Gulpease (più bassa = più IA)
+  const NPg = bodyText.split(/\s+/).filter(t => /\p{L}/u.test(t)).length;
+  const NLg = (bodyText.match(/\p{L}/gu) || []).length;
+  const gulp = 89 + (300 * sents.length - 10 * NLg) / (NPg || 1);
+  add('c10', [
+    metric('c10a', 'indice Gulpease (più basso = testo più difficile)', gulp, gulp.toFixed(1))
+  ], ['Calcolo: 89 + (300 × ' + sents.length + ' periodi − 10 × ' + NLg + ' lettere) / ' + NPg + ' parole.']);
+
+  // c11 — MATTR (direzione contesa: peso predefinito 0)
+  const mt = mattr(wordsLC, 100) * 100;
+  add('c11', [
+    metric('c11a', 'MATTR (finestra mobile di 100 parole)', mt, mt.toFixed(1) + '%')
+  ], ['Direzione dell’effetto contesa in letteratura: peso predefinito 0, attivabile dal pannello di calibrazione.']);
+
+  res.indicators = out;
+  const core = out.filter(x => !x.bonus), bonus = out.filter(x => x.bonus);
+  const sw = core.reduce((a, x) => a + x.weight, 0) || 1;
+  core.forEach(x => { x.contribution = x.weight / sw * x.score; });
+  res.base = core.reduce((a, x) => a + x.contribution, 0);
+  bonus.forEach(x => { x.contribution = (100 - res.base) * Math.max(0, Math.min(1, x.weight)) * x.score / 100; });
+  res.final = Math.min(100, res.base + bonus.reduce((a, x) => a + x.contribution, 0));
+  res.pairs = pairs.slice(0, 4);
+  res.doc = docSignals(raw);
+  return res;
+}
+
+// ---------- segnali dal documento intero (informativi) ----------
+function docSignals(raw) {
+  const t = String(raw || '').replace(/^﻿/, '').replace(/\r/g, '').replace(/\\([^A-Za-z0-9\s])/g, '$1');
+  const lines = t.split('\n').map(s => s.trim()).filter(Boolean);
+  const out = [];
+  const sig = (id, label, state, detail) => out.push({ id, label, state, detail }); // state: found | none | na
+
+  // 1) bibliografia: voci mai citate / citazioni senza voce
+  const bib = new Set(), rest = [];
+  for (const l of lines) {
+    const m = l.match(/^\[(\d+)\]\s+[A-ZÀ-ÖØ-Þ]/);
+    if (m && words(l).length >= 8) bib.add(+m[1]); else rest.push(l);
+  }
+  if (bib.size < 3) {
+    sig('bib', 'Riferimenti bibliografici mai citati nel testo', 'na', 'Non valutabile: nel testo non è presente un elenco numerato [n] di almeno 3 riferimenti.');
+  } else {
+    const cited = new Set();
+    for (const m of rest.join('\n').matchAll(/\[\s*(\d+(?:\s*[–—\-,;]\s*\d+)*)\s*\]/g)) {
+      m[1].split(/[,;]/).forEach(part => {
+        const r = part.split(/[–—\-]/).map(x => parseInt(x, 10)).filter(Number.isFinite);
+        if (r.length === 2 && r[1] >= r[0] && r[1] - r[0] < 200) for (let k = r[0]; k <= r[1]; k++) cited.add(k);
+        else if (r.length) cited.add(r[0]);
+      });
+    }
+    const unc = [...bib].filter(n => !cited.has(n)).sort((a, b) => a - b);
+    const miss = [...cited].filter(n => !bib.has(n)).sort((a, b) => a - b);
+    const parts = [];
+    if (unc.length) parts.push('in bibliografia ma mai citati: ' + unc.map(n => '[' + n + ']').join(', '));
+    if (miss.length) parts.push('citati ma senza voce in bibliografia: ' + miss.map(n => '[' + n + ']').join(', '));
+    sig('bib', 'Riferimenti bibliografici mai citati nel testo', parts.length ? 'found' : 'none',
+      parts.length ? parts.join('; ') + ' (su ' + bib.size + ' voci).' : 'Tutti i ' + bib.size + ' riferimenti risultano citati.');
+  }
+
+  // 2) separatori decimali misti
+  let b = rest.filter(l => !/^#/.test(l) && !/^\*{0,2}\d+(?:\.\d+)+\s/.test(l)).join('\n');
+  b = b.replace(/\[[^\]]*\]/g, ' ').replace(/https?:\S+|doi:\S+|\b10\.\d{4,}\S*/gi, ' ')
+       .replace(/\b(?:Tabella|Tab\.|Figura|Fig\.|Sezione|Sez\.|Capitolo|Cap\.|Eq\.|Equazione)\s*\d+(?:\.\d+)*/gi, ' ')
+       .replace(/\b\d+(?:\.\d+){2,}\b/g, ' ');
+  const dot = (b.match(/(?:^|[^\d.,])\d+\.\d+(?![\d.,])/g) || []).length;
+  const com = (b.match(/(?:^|[^\d.,])\d+,\d+(?![\d])/g) || []).length;
+  if (dot + com < 4) sig('dec', 'Separatori decimali misti', 'na', 'Non valutabile: meno di 4 numeri decimali nel testo.');
+  else sig('dec', 'Separatori decimali misti', dot >= 2 && com >= 2 ? 'found' : 'none',
+    dot + ' numeri con il punto, ' + com + ' con la virgola' + (dot >= 2 && com >= 2 ? ': notazione non uniforme.' : '.'));
+
+  // 3) notazione diversa fra tabelle
+  const blocks = []; let cur = [];
+  for (const l of lines) { if (/^\|/.test(l)) cur.push(l); else { if (cur.length >= 2) blocks.push(cur); cur = []; } }
+  if (cur.length >= 2) blocks.push(cur);
+  if (blocks.length < 2) sig('tab', 'Notazione diversa fra tabelle', 'na', 'Non valutabile: servono almeno 2 tabelle markdown (righe che iniziano con «|»).');
+  else {
+    const st = blocks.map(bl => { const s = bl.join('\n'); return { a: (s.match(/<=|>=|\+\/-|\^[-+]?\d/g) || []).length, u: (s.match(/[≤≥±⁻⁺⁰-⁹]/g) || []).length }; });
+    const asc = st.filter(x => x.a > 0 && x.u === 0).length, uni = st.filter(x => x.u > 0 && x.a === 0).length;
+    sig('tab', 'Notazione diversa fra tabelle', asc && uni ? 'found' : 'none',
+      asc && uni ? asc + ' tabella/e con notazione ASCII (<=, +/-, 10^-2) e ' + uni + ' con simboli Unicode (≤, ±, 10⁻²).' : 'Notazione coerente fra le ' + blocks.length + ' tabelle.');
+  }
+
+  // 4) paragrafo anomalo per lunghezza
+  const lens = prepare(raw).body.map(p => words(p).length);
+  if (lens.length < 8) sig('par', 'Paragrafo molto più lungo degli altri', 'na', 'Non valutabile: meno di 8 paragrafi di prosa.');
+  else {
+    const med = lens.slice().sort((x, y) => x - y)[Math.floor(lens.length / 2)], mx = Math.max(...lens);
+    const flag = mx >= 200 && mx / med >= 3;
+    sig('par', 'Paragrafo molto più lungo degli altri', flag ? 'found' : 'none',
+      'Il più lungo ha ' + mx + ' parole, ' + (mx / med).toFixed(1).replace('.', ',') + '× la mediana (' + med + ')' + (flag ? ': possibile montaggio manuale di più blocchi.' : '.'));
+  }
+  // 5) coerenza tipografica per paragrafo
+  const bodyP = prepare(raw).body;
+  if (bodyP.length < 8) sig('typo', 'Incoerenza tipografica fra paragrafi', 'na', 'Non valutabile: meno di 8 paragrafi di prosa.');
+  else {
+    const L = 'A-Za-zÀ-ÿ';
+    const dims = [
+      { name: 'apostrofo', styles: [['dritto', new RegExp('[' + L + "]'[" + L + ']')], ['curvo', new RegExp('[' + L + ']’[' + L + ']')]] },
+      { name: 'virgolette', styles: [['dritte', /"/], ['curve', /[“”]/]] },
+      { name: 'trattino spaziato', styles: [['«-»', / - /], ['«–»', / – /], ['«—»', / — /]] }
+    ];
+    const msgs = [];
+    dims.forEach(d => {
+      const ex = d.styles.map(() => []); let mixed = 0; const seq = [];
+      bodyP.forEach((p, i) => {
+        const v = d.styles.map(s => s[1].test(p)), k = v.filter(Boolean).length;
+        if (k > 1) mixed++; else if (k === 1) { const si = v.indexOf(true); ex[si].push(i + 1); seq.push(si); }
+      });
+      if (ex.filter(a => a.length >= 3).length >= 2) {
+        const order = ex.map((a, i) => i).sort((x, y) => ex[y].length - ex[x].length);
+        const minor = order[1];
+        let sw = 0; for (let i = 1; i < seq.length; i++) if (seq[i] !== seq[i - 1]) sw++;
+        const parts = d.styles.map((s, i) => ex[i].length + ' con solo ' + s[0]).join(', ');
+        msgs.push(d.name + ': paragrafi ' + parts + ', ' + mixed + ' misti; stile minoritario (' + d.styles[minor][0] + ') fra i paragrafi n. ' +
+          ex[minor][0] + '–' + ex[minor][ex[minor].length - 1] + ' del corpo di prosa, ' + sw + ' cambi di stile fra paragrafi consecutivi');
+      }
+    });
+    sig('typo', 'Incoerenza tipografica fra paragrafi', msgs.length ? 'found' : 'none',
+      msgs.length ? msgs.join(' | ') + '. Indica blocchi di origine o tastiera diversa.' : 'Stile coerente (apostrofi, virgolette, trattini spaziati).');
+  }
+  return out;
+}
+
+// ---------- caratteri invisibili / watermark (dal Unicode Watermark Scanner, con correzioni) ----------
+const PICT = /\p{Extended_Pictographic}/u;
+const hexcp = cp => 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
+const ZW_NAMES = { 0x200B: 'ZERO WIDTH SPACE', 0x200C: 'ZERO WIDTH NON-JOINER', 0x200D: 'ZERO WIDTH JOINER', 0xFEFF: 'ZERO WIDTH NO-BREAK SPACE (BOM)', 0x2060: 'WORD JOINER', 0x180E: 'MONGOLIAN VOWEL SEPARATOR' };
+const BIDI_NAMES = { 0x200E: 'LEFT-TO-RIGHT MARK', 0x200F: 'RIGHT-TO-LEFT MARK', 0x202A: 'LRE', 0x202B: 'RLE', 0x202C: 'POP DIRECTIONAL FORMATTING', 0x202D: 'LRO', 0x202E: 'RLO', 0x2066: 'LEFT-TO-RIGHT ISOLATE', 0x2067: 'RIGHT-TO-LEFT ISOLATE', 0x2068: 'FIRST STRONG ISOLATE', 0x2069: 'POP DIRECTIONAL ISOLATE' };
+const SPACE_NAMES = { 0x00A0: 'NO-BREAK SPACE', 0x2000: 'EN QUAD', 0x2001: 'EM QUAD', 0x2002: 'EN SPACE', 0x2003: 'EM SPACE', 0x2004: 'THREE-PER-EM SPACE', 0x2005: 'FOUR-PER-EM SPACE', 0x2006: 'SIX-PER-EM SPACE', 0x2007: 'FIGURE SPACE', 0x2008: 'PUNCTUATION SPACE', 0x2009: 'THIN SPACE', 0x200A: 'HAIR SPACE', 0x202F: 'NARROW NO-BREAK SPACE', 0x205F: 'MEDIUM MATHEMATICAL SPACE', 0x3000: 'IDEOGRAPHIC SPACE', 0x2028: 'LINE SEPARATOR', 0x2029: 'PARAGRAPH SEPARATOR' };
+
+function classifyInv(cp, prev, next, idx, lastNonTag) {
+  if (cp === 0xFEFF && idx === 0) return null;                                          // BOM iniziale: codifica del file
+  if ((cp === 0xFE0E || cp === 0xFE0F) && prev && (PICT.test(prev) || /[#*0-9]/.test(prev))) return null; // selettore emoji legittimo
+  if (cp === 0x200D && prev && next && PICT.test(prev) && PICT.test(next)) return null;  // ZWJ in sequenze emoji
+  if (cp >= 0xE0000 && cp <= 0xE007F && lastNonTag === 0x1F3F4) return null;              // tag delle bandiere subdivision
+  if (ZW_NAMES[cp]) return { cat: 'zero-width', risk: 'alto', name: ZW_NAMES[cp] };
+  if (BIDI_NAMES[cp]) return { cat: 'bidi', risk: 'alto', name: BIDI_NAMES[cp] };
+  if ((cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF)) return { cat: 'variation-selector', risk: 'alto', name: 'VARIATION SELECTOR (' + hexcp(cp) + ')' };
+  if (cp >= 0xE0000 && cp <= 0xE007F) return { cat: 'unicode-tag', risk: 'alto', name: cp >= 0xE0020 && cp <= 0xE007E ? "TAG '" + String.fromCharCode(cp - 0xE0000) + "'" : 'TAG CHARACTER ' + hexcp(cp) };
+  if (SPACE_NAMES[cp]) return { cat: 'space', risk: 'basso', name: SPACE_NAMES[cp] };
+  try {
+    const ch = String.fromCodePoint(cp);
+    if (/\p{Cf}/u.test(ch)) return { cat: 'other', risk: 'basso', name: 'Carattere di formato (Cf) ' + hexcp(cp) + (cp === 0xAD ? ' — SOFT HYPHEN' : '') };
+    if (/\p{Cc}/u.test(ch) && cp !== 9 && cp !== 10 && cp !== 13) return { cat: 'other', risk: 'basso', name: 'Carattere di controllo (Cc) ' + hexcp(cp) };
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
+function plausibleText(bytes, minRatio) {
+  try {
+    const dec = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(bytes));
+    const pr = [...dec].filter(c => c.codePointAt(0) >= 32 && c.codePointAt(0) < 127).length / Math.max(dec.length, 1);
+    return { text: dec, plausible: pr > minRatio && dec.length > 0 };
+  } catch (e) { return { text: null, plausible: false }; }
+}
+
+function scanInvisible(raw) {
+  const chars = Array.from(String(raw || ''));
+  const findings = []; let pos = 0, lastNonTag = null;
+  chars.forEach((ch, i) => {
+    const cp = ch.codePointAt(0);
+    const f = classifyInv(cp, chars[i - 1], chars[i + 1], i, lastNonTag);
+    if (!(cp >= 0xE0000 && cp <= 0xE007F)) lastNonTag = cp;
+    if (f) {
+      const a = chars.slice(Math.max(0, i - 12), i).join('').replace(/\s+/g, ' ');
+      const b = chars.slice(i + 1, i + 13).join('').replace(/\s+/g, ' ');
+      findings.push({ index: i, pos, cp, name: f.name, cat: f.cat, risk: f.risk, ctx: a + '⟦' + hexcp(cp) + '⟧' + b });
+    }
+    pos += ch.length;
+  });
+  const counts = {}; findings.forEach(f => { counts[f.cat] = (counts[f.cat] || 0) + 1; });
+  const high = findings.filter(f => f.risk === 'alto').length, low = findings.length - high;
+  const decoders = [];
+  const zw = findings.filter(f => f.cp === 0x200B || f.cp === 0x200C);
+  if (zw.length >= 8) {
+    const bits = zw.map(f => f.cp === 0x200C ? '1' : '0').join('');
+    const bytes = []; for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+    decoders.push(Object.assign({ scheme: 'ZWSP=0 / ZWNJ=1, blocchi da 8 bit', bytes: bytes.length }, plausibleText(bytes, 0.55)));
+  }
+  const vs = findings.filter(f => f.cat === 'variation-selector');
+  if (vs.length) {
+    const bytes = vs.map(f => f.cp <= 0xFE0F ? f.cp - 0xFE00 : f.cp - 0xE0100 + 16);
+    decoders.push(Object.assign({ scheme: 'Variation Selector → byte', bytes: bytes.length }, plausibleText(bytes, 0.4)));
+  }
+  const tg = findings.filter(f => f.cat === 'unicode-tag' && f.cp >= 0xE0020 && f.cp <= 0xE007E);
+  if (tg.length) decoders.push({ scheme: 'Unicode Tags (U+E0000) → ASCII', bytes: tg.length, text: tg.map(f => String.fromCharCode(f.cp - 0xE0000)).join(''), plausible: true });
+  return { total: chars.length, findings, counts, high, low, decoders };
+}
+
+function stripInvisible(raw) {
+  const chars = Array.from(String(raw || '')); let out = '', lastNonTag = null;
+  chars.forEach((ch, i) => {
+    const cp = ch.codePointAt(0);
+    const f = classifyInv(cp, chars[i - 1], chars[i + 1], i, lastNonTag);
+    if (!(cp >= 0xE0000 && cp <= 0xE007F)) lastNonTag = cp;
+    if (!f) { out += ch; return; }
+    if (f.cat === 'space') out += (cp === 0x2028 || cp === 0x2029) ? '\n' : ' ';
+  });
+  return out.replace(/^\uFEFF/, '');
+}
+
+// ---------- evidenziazione ----------
+function highlight(raw, lexicon) {
+  const P = prepare(raw);
+  return P.body.slice(0, 400).map(p => {
+    const marks = [];
+    sentences(p).forEach(s => {
+      const off = p.indexOf(s);
+      ranges(s, RX.contrast).forEach(r => marks.push([off + r[0], off + r[1], 'm1']));
+      ranges(s, RX.hedge).forEach(r => marks.push([off + r[0], off + r[1], 'm2']));
+      ranges(s, [RX.conn]).forEach(r => marks.push([off + r[0], off + r[1], 'm3']));
+      ranges(s, [RX.typo]).forEach(r => marks.push([off + r[0], off + r[1], 'm4']));
+      lexHits(s, lexicon || DEFAULT_LEXICON).forEach(h => marks.push([off + h.index, off + h.index + h.length, 'm5']));
+    });
+    const pr = { m1: 1, m2: 2, m3: 3, m4: 4, m5: 5 };
+    const TIP = { m1: 'Costruzione «non X, ma Y» (indizio 1)', m2: 'Formula prudenziale (indizio 2)', m3: 'Connettivo ripetuto (indizio 3)', m4: 'Marcatore tipografico (indizio 7)', m5: 'Lessico spia (indizio 8)' };
+    marks.sort((a, b) => a[0] - b[0] || pr[a[2]] - pr[b[2]] || (b[1] - b[0]) - (a[1] - a[0]));
+    let html = '', pos = 0;
+    for (const [s, e, c] of marks) {
+      if (s < pos) continue;
+      html += esc(p.slice(pos, s)) + '<mark class="' + c + '" title="' + TIP[c] + '">' + esc(p.slice(s, e)) + '</mark>';
+      pos = e;
+    }
+    return '<p>' + html + esc(p.slice(pos)) + '</p>';
+  }).join('');
+}
+
+function topWords(raw, n) {
+  const cnt = new Map();
+  for (const l of prepare(raw).body) for (const w0 of words(l.toLowerCase())) {
+    const w = w0.split(/['’]/).pop();
+    if (w.length < 4 || STOP.has(w) || !/\p{L}/u.test(w)) continue;
+    cnt.set(w, (cnt.get(w) || 0) + 1);
+  }
+  return [...cnt.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it')).slice(0, n || 50).map(([w, k]) => ({ w, n: k }));
+}
+const api = { topWords, analyze, highlight, docSignals, scanInvisible, stripInvisible, DEFAULT_CFG, DEFAULT_LEXICON, META, prepare, lexHits, mattr };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.AIScan = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+'use strict';
+var A = window.AIScan, $ = function(id){return document.getElementById(id);};
+var LABELS = {
+  c1a:'frasi con costruzione / 1000 parole', c1b:'paragrafi con costruzione',
+  c2a:'formule prudenziali / 1000 parole', c2b:'paragrafi chiusi da formula prudenziale',
+  c3a:'connettivi forti / 1000 parole', c3b:'paragrafi con pertanto/dunque/ne consegue',
+  c4a:'paragrafi con gemello (coseno ≥ 0,30)', c4b:'4-grammi ripetuti fra paragrafi',
+  c5a:'dati concreti / 1000 parole', c5b:'paragrafi senza numeri né formule',
+  c6a:'variabilità lunghezza periodi (CV)', c6b:'periodi di 18–40 parole',
+  c7a:'marcatori tipografici / 1000 parole',
+  c8a:'termini del lessico spia / 1000 parole', c9a:'nominalizzazioni / 100 parole',
+  c10a:'indice Gulpease (più basso = più denso)', c11a:'MATTR, finestra 100 (%)'
+};
+var last = null;
+
+function h(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function f(n){ return (Math.round(n*1000)/1000).toString().replace('.',','); }
+function verdictOf(p){ return p<35 ? 'Pochi indizi stilistici di IA' : (p<65 ? 'Indizi misti' : 'Molti indizi stilistici di IA'); }
+
+function buildCal(){
+  var D = A.DEFAULT_CFG, box = $('calbody'); box.textContent='';
+  var t = h('table'); var hd = h('tr');
+  ['Indizio / misura','Peso','Valore «umano» (0)','Valore «IA» (100)'].forEach(function(x){hd.appendChild(h('th',null,x));});
+  t.appendChild(hd);
+  A.META.forEach(function(m){
+    var r = h('tr'); var c = h('td',null,m.name); c.style.fontWeight='650'; r.appendChild(c);
+    var w = h('td'); var wi = h('input'); wi.type='number'; wi.step='0.01'; wi.min='0'; wi.id='w_'+m.id; wi.value=D.weights[m.id]; w.appendChild(wi); r.appendChild(w);
+    r.appendChild(h('td')); r.appendChild(h('td')); t.appendChild(r);
+    ['a','b'].forEach(function(s){
+      var k = m.id+s; if(!D.thr[k]) return; var rr = h('tr'); rr.appendChild(h('td',null,'  '+LABELS[k])); rr.appendChild(h('td'));
+      [0,1].forEach(function(i){ var td=h('td'); var inp=h('input'); inp.type='number'; inp.step='any'; inp.id='t_'+k+'_'+i; inp.value=D.thr[k][i]; td.appendChild(inp); rr.appendChild(td); });
+      t.appendChild(rr);
+    });
+  });
+  box.appendChild(t);
+  var lb = h('div'); lb.style.marginTop='12px';
+  lb.appendChild(h('label','hint','Lessico spia (indizio 8): un termine per riga; * finale = qualsiasi desinenza; righe con # ignorate; elenco vuoto = indizio disattivato'));
+  var ta = h('textarea'); ta.id='lex'; ta.rows=7; ta.style.width='100%'; ta.value = A.DEFAULT_LEXICON.join('\n');
+  lb.appendChild(ta); box.appendChild(lb);
+}
+function cfgFromUI(){
+  var D = A.DEFAULT_CFG, cfg = {weights:{}, thr:{}};
+  A.META.forEach(function(m){
+    var v = parseFloat($('w_'+m.id).value); cfg.weights[m.id] = isFinite(v) && v>=0 ? v : D.weights[m.id];
+    ['a','b'].forEach(function(s){
+      var k = m.id+s; if(!D.thr[k]) return; var a = parseFloat($('t_'+k+'_0').value), b = parseFloat($('t_'+k+'_1').value);
+      cfg.thr[k] = [isFinite(a)?a:D.thr[k][0], isFinite(b)?b:D.thr[k][1]];
+      if (cfg.thr[k][0]===cfg.thr[k][1]) cfg.thr[k] = D.thr[k].slice();
+    });
+  });
+  var lx = $('lex');
+  cfg.lexicon = lx ? lx.value.split(/\r?\n/).map(function(x){return x.trim();}).filter(function(x){return x && x[0]!=='#';}) : A.DEFAULT_LEXICON.slice();
+  return cfg;
+}
+
+var CATN = {'zero-width':'zero-width','bidi':'controlli bidi','variation-selector':'variation selector','unicode-tag':'tag Unicode','space':'spazi anomali (NBSP…)','other':'altro (Cf/Cc)'};
+function renderInv(inv, raw, cleaned){
+  var sec = $('invSec'), box = $('invBox');
+  if (!raw.trim()){ sec.classList.add('hidden'); return; }
+  sec.classList.remove('hidden'); box.textContent='';
+  var n = inv.total.toLocaleString('it-IT');
+  var state = inv.findings.length ? 'found' : 'none';
+  var top = h('div','sig');
+  top.appendChild(h('span','chip '+state, inv.high ? 'Alto rischio' : (inv.low ? 'Basso rischio' : 'Nessuno rilevato')));
+  top.appendChild(h('span',null, inv.findings.length ? inv.high+' caratteri ad alto rischio e '+inv.low+' a basso rischio su '+n+' codepoint' : 'Nessun carattere invisibile o di formato rilevato su '+n+' codepoint.'));
+  var cats = Object.keys(inv.counts).map(function(k){ return CATN[k]+': '+inv.counts[k]; }).join(' · ');
+  if (cats) top.appendChild(h('span','d',cats));
+  box.appendChild(top);
+  inv.decoders.forEach(function(d){
+    var row = h('div','sig'); row.appendChild(h('span','chip '+(d.plausible?'found':'none'), d.plausible ? 'Payload plausibile' : 'Non conclusivo'));
+    row.appendChild(h('span',null,d.scheme+' — '+d.bytes+' byte grezzi'));
+    box.appendChild(row);
+    box.appendChild(h('pre','payload', d.text ? d.text.slice(0,500) : 'Decodifica fallita o byte non validi come UTF-8.'));
+  });
+  var notes = [];
+  if (inv.high) notes.push('Le metriche possono essere alterate (per esempio uno ZWSP dentro una parola la spezza nel conteggio). Puoi attivare «Rimuovi i caratteri invisibili prima dell’analisi».');
+  if (!inv.high && inv.low) notes.push('NBSP e soft hyphen sono frequenti in testi copiati da Word o da PDF e non indicano da soli un watermark.');
+  if (!inv.findings.length) notes.push('Il risultato vale per il testo ricevuto: un file convertito (per esempio .docx → .md) o un testo incollato può aver già perso questi caratteri.');
+  if (cleaned) notes.push('L’analisi degli indizi è stata eseguita sul testo ripulito.');
+  notes.push('I decoder coprono tre schemi noti e sono euristici: non garantiscono di rilevare watermark proprietari. Il controllo non entra nel punteggio.');
+  notes.forEach(function(t){ box.appendChild(h('div','hint',t)); });
+  if (inv.findings.length){
+    var d = h('details'); d.appendChild(h('summary',null,'Registro dei caratteri ('+inv.findings.length+(inv.findings.length>200?', primi 200':'')+')'));
+    var wrap = h('div','hl'); wrap.style.maxHeight='240px';
+    var t = h('table','inv-table'), hr = h('tr');
+    ['#','Pos.','Codepoint','Nome','Categoria','Rischio','Contesto'].forEach(function(x){ hr.appendChild(h('th',null,x)); });
+    t.appendChild(hr);
+    inv.findings.slice(0,200).forEach(function(f,i){
+      var tr = h('tr');
+      [String(i+1), String(f.pos), 'U+'+f.cp.toString(16).toUpperCase().padStart(4,'0'), f.name, CATN[f.cat], f.risk, f.ctx].forEach(function(x){ tr.appendChild(h('td',null,x)); });
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t); d.appendChild(wrap); box.appendChild(d);
+  }
+}
+
+var curWord = null;
+function unwrapMW(){
+  document.querySelectorAll('#hl mark.mw').forEach(function(m){ var p=m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); });
+}
+function markWord(w){
+  unwrapMW();
+  document.querySelectorAll('#wl .chip2.on').forEach(function(e){e.classList.remove('on');});
+  if (!w || w === curWord){ curWord = null; return; }
+  curWord = w;
+  var esc = w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  var rx = new RegExp('(^|[^\\p{L}\\p{N}])('+esc+')(?![\\p{L}\\p{N}])','giu');
+  var tw = document.createTreeWalker($('hl'), NodeFilter.SHOW_TEXT), nodes=[], n;
+  while ((n = tw.nextNode())) nodes.push(n);
+  var first = null;
+  nodes.forEach(function(t){
+    var s = t.nodeValue, m, last = 0, frag = document.createDocumentFragment(), hit = false; rx.lastIndex = 0;
+    while ((m = rx.exec(s))){
+      var st = m.index + m[1].length; hit = true;
+      frag.appendChild(document.createTextNode(s.slice(last, st)));
+      var mk = h('mark','mw', m[2]); frag.appendChild(mk); if(!first) first = mk;
+      last = st + m[2].length;
+    }
+    if (hit){ frag.appendChild(document.createTextNode(s.slice(last))); t.parentNode.replaceChild(frag, t); }
+  });
+  document.querySelectorAll('#wl .chip2').forEach(function(e){ if (e.dataset.w === w) e.classList.add('on'); });
+  if (first) first.scrollIntoView({block:'nearest'});
+}
+function renderTop(txt){
+  var box = $('wl'); box.textContent=''; curWord = null;
+  A.topWords(txt, 50).forEach(function(x){
+    var c = h('span','chip2', x.w); c.dataset.w = x.w; c.appendChild(h('b',null,String(x.n)));
+    c.addEventListener('click', function(){ markWord(x.w); }); box.appendChild(c);
+  });
+}
+function wordAt(e){
+  var node, off;
+  if (document.caretPositionFromPoint){ var p = document.caretPositionFromPoint(e.clientX,e.clientY); if(!p) return null; node=p.offsetNode; off=p.offset; }
+  else if (document.caretRangeFromPoint){ var r = document.caretRangeFromPoint(e.clientX,e.clientY); if(!r) return null; node=r.startContainer; off=r.startOffset; }
+  if (!node || node.nodeType !== 3) return null;
+  var s = node.nodeValue, a = off, b = off, L = /[\p{L}\p{N}]/u;
+  while (a > 0 && L.test(s[a-1])) a--; while (b < s.length && L.test(s[b])) b++;
+  return b > a ? s.slice(a,b).toLowerCase() : null;
+}
+var rwActive = null;
+function setActive(i){
+  rwActive = (i === rwActive) ? null : i;
+  document.querySelectorAll('#sl .sn.on, #rw .ring.on').forEach(function(e){e.classList.remove('on');});
+  if (rwActive === null) return;
+  var sn = document.querySelector('#sl .sn[data-i="'+rwActive+'"]'), rg = document.querySelector('#rw .ring[data-i="'+rwActive+'"]');
+  if (sn){ sn.classList.add('on'); sn.scrollIntoView({block:'nearest'}); }
+  if (rg) rg.classList.add('on');
+}
+function renderRhythm(R){
+  var wrap = $('rw'), sl = $('sl'); wrap.textContent=''; sl.textContent=''; rwActive = null;
+  if (!R || !R.items.length) return;
+  var n = R.items.length, step = Math.max(6, Math.min(40, 900/n)), W = Math.max(320, step*n+40), H = 170, pt=18, pb=22, ph=H-pt-pb;
+  var mx = Math.max.apply(null, R.items.map(function(x){return x.n;}).concat([42]));
+  var X = function(i){return 20+i*step+step/2;}, Y = function(v){return pt+ph-(v/mx)*ph;};
+  var NS='http://www.w3.org/2000/svg', svg=document.createElementNS(NS,'svg'); svg.setAttribute('width',W); svg.setAttribute('height',H); svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  function el(t,a){var e=document.createElementNS(NS,t); for(var k in a) e.setAttribute(k,a[k]); svg.appendChild(e); return e;}
+  el('rect',{x:10,y:Y(40),width:W-20,height:Y(18)-Y(40),fill:'var(--m2)',opacity:.55});
+  el('line',{x1:10,x2:W-10,y1:Y(R.mean),y2:Y(R.mean),stroke:'var(--muted,#888)','stroke-dasharray':'4,4'});
+  el('polyline',{points:R.items.map(function(x,i){return X(i).toFixed(1)+','+Y(x.n).toFixed(1);}).join(' '),fill:'none',stroke:'var(--accent)','stroke-width':1.4,opacity:.5});
+  R.items.forEach(function(x,i){
+    var inb = x.n>=18 && x.n<=40;
+    var c = el('circle',{'class':'pt',cx:X(i),cy:Y(x.n),r:inb?4:3,fill:inb?'var(--accent)':'#8a8f98'});
+    var t = document.createElementNS(NS,'title'); t.textContent='Frase '+(i+1)+': '+x.n+' parole'; c.appendChild(t);
+    c.addEventListener('click', function(){setActive(i);});
+    el('circle',{'class':'ring','data-i':i,cx:X(i),cy:Y(x.n),r:8});
+  });
+  wrap.appendChild(svg);
+  var inb = R.items.filter(function(x){return x.n>=18&&x.n<=40;}).length;
+  $('rwstat').textContent = n+' periodi · media '+f(R.mean)+' · σ '+f(R.sd)+' · '+Math.round(inb/n*100)+'% in 18–40';
+  R.items.forEach(function(x,i){
+    var sp = h('span','sn'+((x.n>=18&&x.n<=40)?' band':''), x.s+' '); sp.dataset.i=i; sp.appendChild(h('span','bd',x.n+' parole'));
+    sp.addEventListener('click', function(){setActive(i);}); sl.appendChild(sp);
+  });
+}
+
+$('hl').addEventListener('click', function(e){
+  if (window.getSelection && String(window.getSelection()).length) return;
+  var w = wordAt(e); if (w && w.length > 2) markWord(w);
+});
+function run(){
+  var raw = $('txt').value;
+  var inv = A.scanInvisible(raw);
+  var cleaned = $('clean').checked && inv.findings.length > 0;
+  renderInv(inv, raw, cleaned);
+  var txt = cleaned ? A.stripInvisible(raw) : raw;
+  var cfg = cfgFromUI(); var r = A.analyze(txt, cfg);
+  r.inv = inv;
+  last = r;
+  var err = $('err');
+  if (r.error){ err.textContent = r.error; err.classList.remove('hidden'); $('result').classList.add('hidden'); return; }
+  err.classList.add('hidden'); $('result').classList.remove('hidden');
+  var p = Math.round(r.final);
+  $('pct').textContent = p + '%';
+  $('verdict').textContent = verdictOf(r.final);
+  $('fill').style.width = Math.max(1,Math.min(100,r.final)) + '%';
+  $('stats').textContent = r.stats.words.toLocaleString('it-IT') + ' parole di prosa · ' + r.stats.paragraphs + ' paragrafi · ' + r.stats.sentences + ' periodi analizzati';
+  var w = $('warns'); w.textContent='';
+  r.warnings.forEach(function(x){ w.appendChild(h('div','warn',x)); });
+
+  var box = $('inds'); box.textContent='';
+  var sw = r.indicators.filter(function(x){return !x.bonus;}).reduce(function(a,x){return a+x.weight;},0)||1;
+  r.indicators.forEach(function(i, n){
+    var c = h('div','ind');
+    var head = h('div','ind-head');
+    head.appendChild(h('span','ind-name',(n+1)+'. '+i.name));
+    head.appendChild(h('span','ind-meta', i.bonus
+      ? 'punteggio '+Math.round(i.score)+'/100 · solo positivo: sposta di '+Math.round(i.weight*100)+'% del divario verso 100 · contributo +'+f(Math.round(i.contribution*10)/10)+' pt'
+      : 'punteggio '+Math.round(i.score)+'/100 · peso '+Math.round(i.weight/sw*100)+'% · contributo '+f(Math.round(i.contribution*10)/10)+' pt'));
+    c.appendChild(head);
+    var bar = h('div','bar'); var fl = h('i'); fl.style.width = Math.max(1,i.score)+'%'; bar.appendChild(fl); c.appendChild(bar);
+    c.appendChild(h('div','thr',i.desc));
+    var met = h('div','met');
+    i.metrics.forEach(function(m){
+      met.appendChild(h('span',null,LABELS[m.key])); met.appendChild(h('span','v',m.display.replace('.',',')));
+      met.appendChild(h('span','s',Math.round(m.score)+'/100'));
+    });
+    c.appendChild(met);
+    var thr = i.metrics.map(function(m){return LABELS[m.key]+': 0 pt a '+f(m.human)+', 100 pt a '+f(m.ai);}).join(' · ');
+    c.appendChild(h('div','thr','Soglie — '+thr));
+    if (i.examples && i.examples.length){
+      var d = h('details'); d.appendChild(h('summary',null,'Esempi trovati nel testo ('+i.examples.length+')'));
+      var ul = h('ul','ex'); i.examples.forEach(function(e){ ul.appendChild(h('li',null,e)); }); d.appendChild(ul); c.appendChild(d);
+    }
+    box.appendChild(c);
+  });
+  $('sum').textContent = f(Math.round(r.final*10)/10) + ' / 100';
+  var dbox = $('doc'); dbox.textContent='';
+  var NAMES = {found:'Rilevato', none:'Non rilevato', na:'Non valutabile'};
+  (r.doc||[]).forEach(function(d){
+    var row = h('div','sig'); row.appendChild(h('span','chip '+d.state, NAMES[d.state]));
+    row.appendChild(h('span',null,d.label)); row.appendChild(h('span','d',d.detail)); dbox.appendChild(row);
+  });
+  $('hl').innerHTML = A.highlight(txt, cfg.lexicon);
+  renderRhythm(r.rhythm);
+  renderTop(txt);
+  $('rep').value = report(r);
+  $('copied').textContent='';
+}
+
+function report(r){
+  var sw = r.indicators.filter(function(x){return !x.bonus;}).reduce(function(a,x){return a+x.weight;},0)||1;
+  var L = ['ANALISI INDIZI IA — punteggio euristico (non probabilità)','',
+    'Punteggio finale: '+Math.round(r.final)+'% — '+verdictOf(r.final),
+    r.stats.words+' parole · '+r.stats.paragraphs+' paragrafi · '+r.stats.sentences+' periodi',''];
+  r.indicators.forEach(function(i,n){
+    L.push((n+1)+'. '+i.name+' — punteggio '+Math.round(i.score)+'/100, '+(i.bonus ? 'solo positivo (peso '+Math.round(i.weight*100)+'% del divario)' : 'peso '+Math.round(i.weight/sw*100)+'%')+', contributo '+(i.bonus?'+':'')+(Math.round(i.contribution*10)/10)+' pt');
+    i.metrics.forEach(function(m){ L.push('   - '+LABELS[m.key]+': '+m.display+' ('+Math.round(m.score)+'/100)'); });
+  });
+  if (r.doc && r.doc.length){ L.push('', 'Segnali dal documento intero (non inclusi nel punteggio):'); r.doc.forEach(function(d){ L.push('- ['+d.state+'] '+d.label+': '+d.detail); }); }
+  if (r.inv){ L.push('', 'Caratteri invisibili / watermark (non inclusi nel punteggio): '+(r.inv.findings.length ? r.inv.high+' alto rischio, '+r.inv.low+' basso rischio' : 'nessuno rilevato')); r.inv.decoders.forEach(function(d){ L.push('- '+d.scheme+': '+(d.plausible?'payload plausibile':'non conclusivo')+(d.text?' → «'+d.text.slice(0,120)+'»':'')); }); }
+  if (r.warnings.length){ L.push('', 'Avvertenze:'); r.warnings.forEach(function(w){L.push('- '+w);}); }
+  L.push('', 'Le soglie non sono calibrate su testi di origine nota: usare come indicazione, non come prova.');
+  return L.join('\n');
+}
+
+function loadFile(file){
+  var info = $('fileinfo'), err = $('err');
+  if (!file) return;
+  if (!/\.(md|markdown|txt)$/i.test(file.name)) { err.textContent = 'Formato non supportato: importa un file .md, .markdown o .txt (se hai un .docx, esportalo in markdown o incolla il testo).'; err.classList.remove('hidden'); $('result').classList.add('hidden'); return; }
+  if (file.size > 5*1024*1024) { err.textContent = 'File troppo grande (oltre 5 MB).'; err.classList.remove('hidden'); return; }
+  var fr = new FileReader();
+  fr.onerror = function(){ err.textContent = 'Impossibile leggere il file.'; err.classList.remove('hidden'); };
+  fr.onload = function(){
+    var text = String(fr.result||'').replace(/^\uFEFF/, '');
+    if (text.indexOf('\u0000') !== -1) { err.textContent = 'Il file non sembra di testo.'; err.classList.remove('hidden'); return; }
+    $('txt').value = text;
+    $('txt').dispatchEvent(new Event('input'));
+    info.textContent = 'File: ' + file.name + ' (' + (file.size/1024).toFixed(1).replace('.',',') + ' KB)';
+    run();
+  };
+  fr.readAsText(file, 'utf-8');
+}
+$('pick').addEventListener('click', function(){ $('file').click(); });
+$('file').addEventListener('change', function(){ loadFile($('file').files[0]); $('file').value=''; });
+['dragenter','dragover'].forEach(function(ev){ $('txt').addEventListener(ev, function(e){ e.preventDefault(); $('txt').classList.add('dz'); }); });
+['dragleave','drop'].forEach(function(ev){ $('txt').addEventListener(ev, function(e){ e.preventDefault(); $('txt').classList.remove('dz'); if (ev==='drop' && e.dataTransfer && e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]); }); });
+$('sample').addEventListener('click', function(){
+  var zw = '';
+  Array.prototype.forEach.call(new TextEncoder().encode('ID42'), function(b){ var bits=b.toString(2).padStart(8,'0'); for (var i=0;i<8;i++) zw += bits[i]==='1' ? '\u200C' : '\u200B'; });
+  $('txt').value = 'Questo è un testo generato da un modello linguistico' + zw + ' — visivamente appare del tutto normale, ma contiene un identificativo nascosto, oltre a virgolette curve “tipiche” e un’ellissi…';
+  $('txt').dispatchEvent(new Event('input')); $('fileinfo').textContent='Esempio dimostrativo (testo breve: gli indizi stilistici non sono calcolabili, il controllo watermark sì)';
+  run();
+});
+$('clean').addEventListener('change', function(){ if ($('txt').value.trim()) run(); });
+$('go').addEventListener('click', run);
+$('recalc').addEventListener('click', function(){ if ($('txt').value.trim()) run(); });
+$('reset').addEventListener('click', function(){ buildCal(); if ($('txt').value.trim()) run(); });
+$('clear').addEventListener('click', function(){ $('txt').value=''; $('count').textContent=''; $('fileinfo').textContent=''; $('result').classList.add('hidden'); $('err').classList.add('hidden'); $('txt').focus(); });
+$('txt').addEventListener('input', function(){ var n=($('txt').value.match(/\S+/g)||[]).length; $('count').textContent = n ? n.toLocaleString('it-IT')+' parole nel testo' : ''; });
+$('txt').addEventListener('keydown', function(e){ if ((e.ctrlKey||e.metaKey) && e.key==='Enter'){ e.preventDefault(); run(); } });
+$('copy').addEventListener('click', function(){
+  var ta = $('rep'); ta.select();
+  try { navigator.clipboard.writeText(ta.value).then(function(){ $('copied').textContent='Copiato.'; }, function(){ $('copied').textContent='Copia non consentita qui: il testo è selezionato, usa Ctrl/⌘+C.'; }); }
+  catch(e){ $('copied').textContent='Copia non consentita qui: il testo è selezionato, usa Ctrl/⌘+C.'; }
+});
+buildCal();
+})();
+</script>
+</body>
+</html>
