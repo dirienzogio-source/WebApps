@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timbratura Presenze</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background-color: #f4f4f9;
+      color: #333;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #version {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #64748b;
+      background-color: #e2e8f0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.05em;
+    }
+
+    #date {
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    #clock {
+      font-size: 3rem;
+      font-weight: bold;
+      margin-bottom: 25px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #btn-timbra {
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      border: none;
+      background-color: #2563eb;
+      color: white;
+      font-size: 1.5rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+      transition: transform 0.1s, background-color 0.2s;
+    }
+
+    #btn-timbra:active {
+      transform: scale(0.95);
+    }
+
+    #btn-timbra:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    #status {
+      margin-top: 25px;
+      font-size: 1.1rem;
+      min-height: 1.5em;
+      font-weight: 500;
+      max-width: 320px;
+    }
+
+    .success { color: #16a34a; }
+    .error { color: #dc2626; }
+
+    #log-oggi {
+      margin-top: 20px;
+      background: white;
+      padding: 15px 12px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      width: 100%;
+      max-width: 420px;
+      box-sizing: border-box;
+      text-align: left;
+      display: none;
+    }
+
+    #log-oggi h3 {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    #lista-oggi {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #lista-oggi li {
+      padding: 4px 0;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #lista-oggi li:last-child {
+      border-bottom: none;
+    }
+
+    #lista-oggi li { align-items: center; gap: 8px; padding: 6px 0; }
+    #lista-oggi li strong { margin-left: auto; }
+    .btn-edit, .btn-del {
+      background: none;
+      border: 1px solid currentColor;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      min-height: 44px;
+      padding: 0 8px;
+    }
+    .btn-edit { color: #2563eb; }
+    .btn-del { color: #dc2626; }
+    .btn-edit:disabled, .btn-del:disabled { color: #94a3b8; cursor: not-allowed; }
+
+    @media (max-width: 360px) {
+      body { padding: 20px 10px; }
+      #lista-oggi { font-size: 0.9rem; }
+      #lista-oggi li { gap: 5px; }
+      .btn-edit, .btn-del { font-size: 0.75rem; padding: 0 5px; }
+    }
+
+    #dlg-modifica {
+      border: none;
+      border-radius: 16px;
+      padding: 20px;
+      width: calc(100% - 32px);
+      max-width: 340px;
+      box-sizing: border-box;
+      color: #333;
+    }
+    #dlg-modifica::backdrop { background: rgba(15, 23, 42, 0.5); }
+    #dlg-titolo { margin: 0 0 16px 0; font-size: 1.1rem; }
+    #input-ora {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 64px;
+      font-size: 2rem;
+      text-align: center;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      background: white;
+      color: #333;
+    }
+    .riga-btn { display: flex; gap: 12px; margin-top: 12px; }
+    .riga-btn button {
+      flex: 1;
+      min-height: 52px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #333;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .riga-btn #btn-salva { background: #2563eb; color: white; }
+    #dlg-errore { min-height: 1.2em; margin-top: 10px; font-size: 0.9rem; }
+
+    #reset-token {
+      margin-top: 30px;
+      background: none;
+      border: none;
+      color: #64748b;
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    footer {
+      margin-top: 40px;
+      width: 100%;
+      max-width: 420px;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 8px;
+    }
+    #btn-init {
+      background: none;
+      border: none;
+      color: #dc2626;
+      text-decoration: underline;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8rem;
+      min-height: 44px;
+    }
+    #btn-init:disabled { color: #94a3b8; cursor: not-allowed; }
+    #nota-init { font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+
+  <div id="version">V4</div>
+  <div id="date"></div>
+  <div id="clock">--:--:--</div>
+
+  <button id="btn-timbra">TIMBRA</button>
+
+  <div id="status">Pronto per timbrare</div>
+
+  <div id="log-oggi">
+    <h3>Timbrature di oggi</h3>
+    <ul id="lista-oggi"></ul>
+  </div>
+
+  <button id="reset-token">Reimposta Token GitHub</button>
+
+  <footer>
+    <button type="button" id="btn-init">Inizializza dati.json (cancella tutte le timbrature)</button>
+    <div id="nota-init" role="status"></div>
+  </footer>
+
+  <dialog id="dlg-modifica">
+    <h3 id="dlg-titolo">Modifica orario</h3>
+    <input type="time" id="input-ora" aria-label="Nuovo orario">
+    <div class="riga-btn">
+      <button type="button" id="btn-meno">− 1 min</button>
+      <button type="button" id="btn-piu">+ 1 min</button>
+    </div>
+    <div id="dlg-errore" class="error"></div>
+    <div class="riga-btn">
+      <button type="button" id="btn-annulla">Annulla</button>
+      <button type="button" id="btn-salva">Salva</button>
+    </div>
+  </dialog>
+
+  <script>
+    // Configurazione già impostata per il tuo repository
+    const CONFIG = {
+      owner: "dirienzogio-source",
+      repo: "WebApps",
+      path: "Timbratura/dati.json"
+    };
+
+    const btnTimbra = document.getElementById("btn-timbra");
+    const statusDiv = document.getElementById("status");
+    const clockDiv = document.getElementById("clock");
+    const logOggiDiv = document.getElementById("log-oggi");
+    const listaOggiUl = document.getElementById("lista-oggi");
+
+    // Aggiorna l'orologio a schermo ogni secondo
+    const dateDiv = document.getElementById("date");
+    function aggiornaOrologio() {
+      const ora = new Date();
+      const g = ora.toLocaleDateString('it-IT', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+      dateDiv.textContent = g.replace(/,/g, '').replace(/^./, c => c.toLowerCase());
+      clockDiv.textContent = ora.toLocaleTimeString('it-IT');
+    }
+    setInterval(aggiornaOrologio, 1000);
+    aggiornaOrologio();
+
+    // Gestione sicura e pulita del Token nel browser
+    function getToken() {
+      let token = localStorage.getItem("gh_pat_timbratura");
+      if (!token) {
+        token = prompt("Inserisci il tuo GitHub Personal Access Token (verrà salvato solo su questo dispositivo):");
+      }
+      if (token) {
+        token = token.replace(/\s+/g, '');
+        if (token !== "") {
+          localStorage.setItem("gh_pat_timbratura", token);
+          return token;
+        }
+      }
+      return null;
+    }
+
+    document.getElementById("reset-token").addEventListener("click", () => {
+      localStorage.removeItem("gh_pat_timbratura");
+      alert("Token rimosso. Al prossimo click ti verrà richiesto.");
+    });
+
+    // Mostra a schermo le timbrature della giornata odierna
+    function aggiornaListaOggi(listaTimbrature) {
+      const oggi = new Date().toLocaleDateString('it-IT');
+      const timbratureOggi = listaTimbrature.filter(ts =>
+        new Date(ts).toLocaleDateString('it-IT') === oggi
+      );
+
+      listaOggiUl.innerHTML = "";
+      if (timbratureOggi.length === 0) {
+        logOggiDiv.style.display = "none";
+        return;
+      }
+
+      timbratureOggi.forEach((ts, index) => {
+        const ora = new Date(ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const tipo = index % 2 === 0 ? "Entrata" : "Uscita";
+        const li = document.createElement("li");
+        const sx = document.createElement("span");
+        sx.textContent = tipo;
+        const ox = document.createElement("strong");
+        ox.textContent = ora;
+        const mod = document.createElement("button");
+        mod.type = "button";
+        mod.className = "btn-edit";
+        mod.textContent = "modifica";
+        mod.addEventListener("click", () => apriModifica(ts, tipo, ora));
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn-del";
+        del.textContent = "elimina";
+        del.addEventListener("click", () => eliminaTimbratura(ts, tipo, ora));
+        li.append(sx, ox, mod, del);
+        listaOggiUl.appendChild(li);
+      });
+
+      logOggiDiv.style.display = "block";
+    }
+
+    // ---- Modifica manuale dell'orario ----
+    const dlgModifica = document.getElementById("dlg-modifica");
+    const inputOra = document.getElementById("input-ora");
+    const dlgErrore = document.getElementById("dlg-errore");
+    let inModifica = null; // { ts, tipo }
+
+    const due = n => String(n).padStart(2, "0");
+
+    function apriModifica(ts, tipo, ora) {
+      const d = new Date(ts);
+      inModifica = { ts, tipo };
+      document.getElementById("dlg-titolo").textContent = `Modifica ${tipo.toLowerCase()} delle ${ora}`;
+      inputOra.value = `${due(d.getHours())}:${due(d.getMinutes())}`;
+      dlgErrore.textContent = "";
+      dlgModifica.showModal();
+    }
+
+    // Sposta l'orario nel campo di +/- 1 minuto, senza uscire dalla giornata
+    function spostaMinuti(delta) {
+      if (!inputOra.value) return;
+      const [h, m] = inputOra.value.split(":").map(Number);
+      const tot = Math.min(1439, Math.max(0, h * 60 + m + delta));
+      inputOra.value = `${due(Math.floor(tot / 60))}:${due(tot % 60)}`;
+      dlgErrore.textContent = "";
+    }
+
+    document.getElementById("btn-meno").addEventListener("click", () => spostaMinuti(-1));
+    document.getElementById("btn-piu").addEventListener("click", () => spostaMinuti(1));
+    document.getElementById("btn-annulla").addEventListener("click", () => dlgModifica.close());
+    document.getElementById("btn-salva").addEventListener("click", () => {
+      if (!inputOra.value) {
+        dlgErrore.textContent = "Inserisci un orario.";
+        return;
+      }
+      const [h, m] = inputOra.value.split(":").map(Number);
+      const originale = new Date(inModifica.ts);
+      if (h === originale.getHours() && m === originale.getMinutes()) {
+        dlgModifica.close(); // nessuna modifica
+        return;
+      }
+      // Stesso giorno e stessi secondi: cambiano solo ore e minuti
+      const nuova = new Date(originale);
+      nuova.setHours(h, m);
+      if (nuova.getHours() !== h || nuova.getMinutes() !== m) {
+        dlgErrore.textContent = "Orario inesistente in questa data (cambio ora legale).";
+        return;
+      }
+      if (nuova > new Date()) {
+        dlgErrore.textContent = "L'orario non può essere nel futuro.";
+        return;
+      }
+      dlgModifica.close();
+      modificaTimbratura(inModifica.ts, nuova.toISOString(), inModifica.tipo);
+    });
+
+    // Sostituisce un timestamp in dati.json su GitHub e riordina cronologicamente
+    async function modificaTimbratura(vecchioTs, nuovoTs, tipo) {
+      const token = getToken();
+      if (!token) {
+        statusDiv.textContent = "Operazione annullata: Token mancante.";
+        statusDiv.className = "error";
+        return;
+      }
+
+      btnTimbra.disabled = true;
+      listaOggiUl.querySelectorAll("button").forEach(b => b.disabled = true);
+      statusDiv.textContent = "Modifica in corso...";
+      statusDiv.className = "";
+
+      const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+
+      try {
+        let risultato = null;
+        for (let tentativo = 0; tentativo < 2 && !risultato; tentativo++) {
+          const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+            headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.v3+json" }
+          });
+          if (!getRes.ok) throw new Error(`Errore lettura file (${getRes.status}).`);
+          const fileData = await getRes.json();
+          const lista = JSON.parse(decodeURIComponent(escape(atob(fileData.content))) || "[]");
+          if (!Array.isArray(lista)) throw new Error("Il file dati.json non è un array valido.");
+
+          const idx = lista.indexOf(vecchioTs);
+          if (idx === -1) {
+            aggiornaListaOggi(lista);
+            throw new Error("Timbratura non trovata (modificata o eliminata altrove). Elenco aggiornato.");
+          }
+          lista[idx] = nuovoTs;
+          lista.sort((a, b) => new Date(a) - new Date(b));
+
+          const putRes = await fetch(apiUrl, {
+            method: "PUT",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github.v3+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: `Modifica timbratura ${vecchioTs} -> ${nuovoTs}`,
+              content: btoa(unescape(encodeURIComponent(JSON.stringify(lista, null, 2)))),
+              sha: fileData.sha
+            })
+          });
+          if (putRes.ok) {
+            risultato = lista;
+          } else if (putRes.status === 409 && tentativo === 0) {
+            continue;
+          } else {
+            throw new Error(`Errore modifica (${putRes.status}).`);
+          }
+        }
+
+        const oraNuova = new Date(nuovoTs).toLocaleTimeString('it-IT');
+        statusDiv.textContent = `${tipo} modificata: ${oraNuova}.`;
+        statusDiv.className = "success";
+        aggiornaListaOggi(risultato);
+      } catch (errore) {
+        console.error(errore);
+        statusDiv.textContent = errore.message;
+        statusDiv.className = "error";
+        listaOggiUl.querySelectorAll("button").forEach(b => b.disabled = false);
+      } finally {
+        btnTimbra.disabled = false;
+      }
+    }
+
+    // Elimina una timbratura (identificata dal suo timestamp ISO) da dati.json su GitHub
+    async function eliminaTimbratura(ts, tipo, ora) {
+      if (!confirm(`Eliminare la timbratura ${tipo.toLowerCase()} delle ${ora}?`)) return;
+      const token = getToken();
+      if (!token) {
+        statusDiv.textContent = "Operazione annullata: Token mancante.";
+        statusDiv.className = "error";
+        return;
+      }
+
+      btnTimbra.disabled = true;
+      listaOggiUl.querySelectorAll("button").forEach(b => b.disabled = true);
+      statusDiv.textContent = "Eliminazione in corso...";
+      statusDiv.className = "";
+
+      const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+
+      try {
+        let risultato = null;
+        for (let tentativo = 0; tentativo < 2 && !risultato; tentativo++) {
+          const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+            headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.v3+json" }
+          });
+          if (!getRes.ok) throw new Error(`Errore lettura file (${getRes.status}).`);
+          const fileData = await getRes.json();
+          const lista = JSON.parse(decodeURIComponent(escape(atob(fileData.content))) || "[]");
+          if (!Array.isArray(lista)) throw new Error("Il file dati.json non è un array valido.");
+
+          const idx = lista.indexOf(ts);
+          if (idx === -1) {
+            // già assente (es. eliminata da un altro device): aggiorna solo la vista
+            risultato = lista;
+            break;
+          }
+          lista.splice(idx, 1);
+
+          const putRes = await fetch(apiUrl, {
+            method: "PUT",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github.v3+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: `Elimina timbratura ${ts}`,
+              content: btoa(unescape(encodeURIComponent(JSON.stringify(lista, null, 2)))),
+              sha: fileData.sha
+            })
+          });
+          if (putRes.ok) {
+            risultato = lista;
+          } else if (putRes.status === 409 && tentativo === 0) {
+            continue;
+          } else {
+            throw new Error(`Errore eliminazione (${putRes.status}).`);
+          }
+        }
+
+        statusDiv.textContent = `Timbratura delle ${ora} eliminata.`;
+        statusDiv.className = "success";
+        aggiornaListaOggi(risultato);
+      } catch (errore) {
+        console.error(errore);
+        statusDiv.textContent = errore.message;
+        statusDiv.className = "error";
+        listaOggiUl.querySelectorAll("button").forEach(b => b.disabled = false);
+      } finally {
+        btnTimbra.disabled = false;
+      }
+    }
+
+    // Funzione principale di scrittura su GitHub
+    async function salvaSuGitHub() {
+      const token = getToken();
+      if (!token) {
+        statusDiv.textContent = "Operazione annullata: Token mancante.";
+        statusDiv.className = "error";
+        return;
+      }
+
+      btnTimbra.disabled = true;
+      statusDiv.textContent = "Salvataggio su GitHub in corso...";
+      statusDiv.className = "";
+
+      const adesso = new Date();
+      const timestampISO = adesso.toISOString();
+      const oraLocale = adesso.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+      const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+
+      try {
+        let listaTimbrature = null;
+        for (let tentativo = 0; tentativo < 2 && !listaTimbrature; tentativo++) {
+          // 1. Leggi l'array attuale da GitHub
+          const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, {
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github.v3+json"
+            }
+          });
+          if (!getRes.ok) {
+            throw new Error(`Errore lettura file (${getRes.status}). Verifica Token e percorso dati.json.`);
+          }
+          const fileData = await getRes.json();
+          const contenutoDecodificato = decodeURIComponent(escape(atob(fileData.content)));
+          const lista = JSON.parse(contenutoDecodificato || "[]");
+          if (!Array.isArray(lista)) {
+            throw new Error("Il file dati.json non è un array valido. Assicurati che contenga [].");
+          }
+
+          // 2. Aggiungi il nuovo timestamp in coda
+          lista.push(timestampISO);
+          const nuovoContenutoBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(lista, null, 2))));
+
+          // 3. Invia l'aggiornamento su GitHub
+          const putRes = await fetch(apiUrl, {
+            method: "PUT",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github.v3+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: `Timbratura ${timestampISO}`,
+              content: nuovoContenutoBase64,
+              sha: fileData.sha
+            })
+          });
+
+          if (putRes.ok) {
+            listaTimbrature = lista;
+          } else if (putRes.status === 409 && tentativo === 0) {
+            continue; // sha obsoleto: rilegge e riprova una volta
+          } else {
+            throw new Error(`Errore salvataggio (${putRes.status}). Il token deve avere permesso Contents: Read and write su ${CONFIG.repo}.`);
+          }
+        }
+
+        statusDiv.textContent = `Timbrato alle ${oraLocale}!`;
+        statusDiv.className = "success";
+        aggiornaListaOggi(listaTimbrature);
+
+      } catch (errore) {
+        console.error(errore);
+        statusDiv.textContent = errore.message;
+        statusDiv.className = "error";
+      } finally {
+        btnTimbra.disabled = false;
+      }
+    }
+
+    // All'avvio: legge dati.json e mostra le timbrature di oggi, se presenti.
+    // Usa il token se già salvato; altrimenti legge senza token (repo pubblico). Non chiede mai il token.
+    async function caricaDatiIniziali() {
+      const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+      const headers = { "Accept": "application/vnd.github.v3+json" };
+      const token = (localStorage.getItem("gh_pat_timbratura") || "").replace(/\s+/g, "");
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      try {
+        const res = await fetch(`${apiUrl}?t=${Date.now()}`, { headers });
+        if (!res.ok) throw new Error(`Errore lettura iniziale (${res.status})`);
+        const fileData = await res.json();
+        const lista = JSON.parse(decodeURIComponent(escape(atob(fileData.content))) || "[]");
+        if (Array.isArray(lista)) aggiornaListaOggi(lista);
+      } catch (errore) {
+        console.error(errore);
+        statusDiv.textContent = errore.message;
+        statusDiv.className = "error";
+      }
+    }
+
+    // ---- Inizializza dati.json: cancella TUTTE le timbrature ----
+    const btnInit = document.getElementById("btn-init");
+    const notaInit = document.getElementById("nota-init");
+
+    function messaggioInit(testo, classe) {
+      notaInit.textContent = testo;
+      notaInit.className = classe || "";
+    }
+
+    async function inizializzaDati() {
+      if (!confirm("Cancellare TUTTE le timbrature da dati.json?\n\nL'operazione svuota il file su GitHub per tutti i dispositivi.")) return;
+      const token = getToken();
+      if (!token) {
+        messaggioInit("Operazione annullata: Token mancante.", "error");
+        return;
+      }
+
+      btnInit.disabled = true;
+      btnTimbra.disabled = true;
+      listaOggiUl.querySelectorAll("button").forEach(b => b.disabled = true);
+      messaggioInit("Inizializzazione in corso...");
+
+      const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.v3+json" };
+
+      try {
+        for (let tentativo = 0; tentativo < 2; tentativo++) {
+          const getRes = await fetch(`${apiUrl}?t=${Date.now()}`, { headers });
+          if (!getRes.ok) throw new Error(`Errore lettura file (${getRes.status}). Verifica token e percorso.`);
+          const fileData = await getRes.json();
+
+          const putRes = await fetch(apiUrl, {
+            method: "PUT",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: "Inizializza dati.json",
+              content: btoa("[]"),
+              sha: fileData.sha
+            })
+          });
+          if (putRes.ok) break;
+          if (putRes.status === 409 && tentativo === 0) continue; // sha obsoleto: riprova una volta
+          throw new Error(`Errore scrittura (${putRes.status}). Il token deve avere permesso Contents: Read and write su ${CONFIG.repo}.`);
+        }
+
+        // Le assegnazioni salvate da Timbratura.V10 non hanno più senso
+        localStorage.removeItem("timbratura_v7_assegnazioni");
+        aggiornaListaOggi([]);
+        statusDiv.textContent = "Pronto per timbrare";
+        statusDiv.className = "";
+        messaggioInit("dati.json inizializzato: nessuna timbratura presente.", "success");
+      } catch (errore) {
+        console.error(errore);
+        messaggioInit(errore.message, "error");
+        listaOggiUl.querySelectorAll("button").forEach(b => b.disabled = false);
+      } finally {
+        btnInit.disabled = false;
+        btnTimbra.disabled = false;
+      }
+    }
+
+    btnInit.addEventListener("click", inizializzaDati);
+    btnTimbra.addEventListener("click", salvaSuGitHub);
+    caricaDatiIniziali();
+  </script>
+</body>
+</html>
